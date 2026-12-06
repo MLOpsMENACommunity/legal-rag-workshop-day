@@ -52,10 +52,13 @@ async def lifespan(app:FastAPI):
     else :
         logger.info("CUDA is not available. Initializing CrossEncoder on CPU.")
         logger.info(f"Loading reranker model: {config.RERANKER_MODEL}")
+        # float32 on CPU: CPUs have no fast float16 kernels, and float16 made one
+        # rerank of 30 articles take about 2 minutes on a laptop-class CPU.
         cross_encoder = CrossEncoder(model_name_or_path=config.RERANKER_MODEL,
                                           trust_remote_code=True,
                                           token=hf_token,
-                                          model_kwargs={"dtype": torch.float16}).eval()
+                                          device="cpu",
+                                          model_kwargs={"dtype": torch.float32}).eval()
         logger.info("CrossEncoder loaded successfully on CPU.")
     logger.info("Initializing Reranker instance.")    
     app.state.reranker = Reranker(reranker_model=cross_encoder)
