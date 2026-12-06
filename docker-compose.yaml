@@ -1,4 +1,5 @@
-# Workshop 2-3: only the vector database. The full stack arrives in Workshop 4.
+# Workshops 2-3: only the vector database. The API runs on your machine (make up starts both).
+# The full stack arrives in Workshop 4.
 services:
   qdrant:
     image: qdrant/qdrant

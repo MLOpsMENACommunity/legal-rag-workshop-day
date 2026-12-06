@@ -1,0 +1,56 @@
+name: E2E (CPU)
+
+# The student path on a clean CPU-only machine: make setup, up, index, check.
+# There is no real LLM key in CI, so a fake OpenAI-compatible server answers.
+on:
+  push:
+    branches: ["workshop-*", "fix/workshop-*"]
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      - name: Free disk space for models and images
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL && df -h /
+      - name: Fake OpenAI-compatible LLM
+        run: nohup python3 .github/ci/fake_llm.py --port 9999 > fake_llm.log 2>&1 &
+      - name: make setup (timed)
+        run: |
+          start=$(date +%s)
+          make setup HW=cpu
+          echo "SETUP_SECONDS=$(( $(date +%s) - start ))" | tee -a "$GITHUB_ENV"
+      - name: Point .env at the fake LLM
+        run: |
+          host_ip=$(hostname -I | awk '{print $1}')
+          sed -i -e "s|^LLM_BASE_URL=.*|LLM_BASE_URL=http://$host_ip:9999/v1|" \
+                 -e "s|^LLM_API_KEY=.*|LLM_API_KEY=ci-fake-key|" \
+                 -e "s|^LLM_MODEL=.*|LLM_MODEL=fake-model|" .env
+      - name: make up
+        run: make up HW=cpu
+      - name: make index (timed)
+        run: |
+          start=$(date +%s)
+          make index HW=cpu
+          echo "INDEX_SECONDS=$(( $(date +%s) - start ))" | tee -a "$GITHUB_ENV"
+      - name: make check
+        run: make check HW=cpu
+      - name: Disk use and timings
+        if: always()
+        run: |
+          echo "setup: ${SETUP_SECONDS:-?}s  index: ${INDEX_SECONDS:-?}s"
+          du -sh .venv ~/.cache/huggingface ~/.cache/uv 2>/dev/null || true
+          docker system df || true
+          make doctor HW=cpu || true
+      - name: Logs on failure
+        if: failure()
+        run: |
+          tail -n 80 logs/api.log 2>/dev/null || true
+          docker compose ps -a || true
+          docker compose logs --tail 80 || true
+          cat fake_llm.log || true

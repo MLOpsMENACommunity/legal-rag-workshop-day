@@ -5,11 +5,10 @@ from pydantic import BaseModel
 from qdrant_client import QdrantClient, models
 from qdrant_client.http.exceptions import ResponseHandlingException
 
-from src.utils.arabic_text import normalize_arabic_for_sparse
-
 from src.config import Config
 from src.embeddings import EmbeddingModel
 from src.logger import Logger
+from src.utils.arabic_text import normalize_arabic_for_sparse
 
 config = Config()
 logger = Logger().logger
