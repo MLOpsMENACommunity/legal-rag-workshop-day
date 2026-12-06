@@ -25,17 +25,38 @@ git checkout workshop-2-rag
 
 ## Run this branch
 
-Prerequisites: Git, [uv](https://docs.astral.sh/uv/), Python 3.13, Docker. Full machine setup: [`PREWORK.md`](PREWORK.md).
+You need **Git**, **make**, **[uv](https://docs.astral.sh/uv/)** and **Docker (Compose v2)**. uv installs Python 3.13 for you, so you do not need a system Python. Linux and macOS work as they are; on Windows use **WSL 2**. First time on this machine? Follow [`PREWORK.md`](PREWORK.md).
 
 ```bash
-git checkout workshop-2-rag
-cp .env.example .env            # set LLM_BASE_URL / LLM_API_KEY / LLM_MODEL_NAME for any OpenAI-compatible LLM
-uv sync
-docker compose up -d qdrant     # vector database only
-uv run python -m src.vectordb.build_index   # dense + sparse index from articles.json
-uv run uvicorn main:app --port 4000         # open http://localhost:4000/docs and try /ask
-uv run pytest -q
+git fetch origin && git checkout workshop-2-rag
+make setup      # Python 3.13, dependencies, .env, models, Docker images (safe to run again)
+# edit .env: LLM_BASE_URL, LLM_API_KEY, LLM_MODEL for any OpenAI-compatible API
+make up         # start the stack for this branch
+make index      # build the Qdrant index (pre-work: do it once at home)
+make check      # every line green = ready
 ```
+
+| Command | What it does |
+|---|---|
+| `make up` / `make down` | start / stop Qdrant (Docker) and the API (on your machine, log in `logs/api.log`) |
+| `make index` | build the Qdrant index from `data/processed/articles.json` |
+| `make ask Q="ما هو سن الرشد؟"` | ask the running API one question (`POST /ask`) |
+| `make api` | run the API in the foreground instead, on http://localhost:4000/docs |
+| `make test` | unit tests |
+| `make help` | everything this branch can do |
+
+**GPU or CPU.** `HW=auto` (the default) uses the GPU only when `nvidia-smi` works **and** Docker can use the GPU; otherwise CPU. Every `make setup` / `make up` prints the decision and the reason. Force it with `HW=cpu` or `HW=gpu`:
+
+```bash
+make setup HW=cpu        # small CPU torch wheels, even on a GPU machine
+make up HW=gpu           # embeddings and reranker on the GPU
+```
+
+**Where the answer is generated.** `LLM=api` (the default) calls the OpenAI-compatible API in `.env`, GPU or not. `LLM=local` (vLLM on your own GPU) arrives in Workshop 4.
+
+**`make check` is red?** Each red line ends with `FIX:` and the command that fixes it. Fix from the top, then run `make check` again. `make doctor` prints your OS, hardware and mode, Python, uv, Docker, disk and which `.env` keys are set (never their values): paste it in the workshop group if you are still stuck.
+
+The API answers on `POST /ask` (and on the original path `POST /api/v1/rag/answer`) with `{"question": "..."}`. You do not need to clone the reference repo: its code is already in this branch.
 
 ---
 

@@ -3,10 +3,10 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
-from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 from main import app
+from src.api.versions.v1 import rag
 from src.schemas import LLMResponse
 
 ARTICLE_44 = {
@@ -23,15 +23,16 @@ ARTICLE_44 = {
 }
 
 
-def route(path: str) -> APIRoute:
-    return next(r for r in app.routes if isinstance(r, APIRoute) and r.path == path)
-
-
 def test_ask_uses_the_same_handler_and_response_model():
-    ask, answer = route("/ask"), route("/api/v1/rag/answer")
+    (ask,) = rag.ask_router.routes
+    answer = next(r for r in rag.rag_router.routes if r.path == "/api/v1/rag/answer")
+    assert ask.path == "/ask"
     assert ask.endpoint is answer.endpoint
     assert ask.response_model is answer.response_model is LLMResponse
     assert ask.methods == answer.methods == {"POST"}
+
+    paths = app.openapi()["paths"]
+    assert paths["/ask"]["post"]["responses"] == paths["/api/v1/rag/answer"]["post"]["responses"]
 
 
 def fake_state():

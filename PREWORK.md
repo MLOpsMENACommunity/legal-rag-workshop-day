@@ -39,3 +39,25 @@ Get the Civil Code PDF: open the [MLOps Practitioner handbook](https://drive.goo
 ```bash
 make check      # uv, Python 3.13, dependencies, PDF md5, articles.json, unit tests
 ```
+
+## 4. Workshop 2 — `workshop-2-rag`
+
+From here on you also need **Docker** with **Compose v2** (`docker compose version`). Docker Desktop on macOS and Windows (with the WSL 2 backend), Docker Engine on Linux.
+
+Put your LLM settings in `.env` (any OpenAI-compatible API). A shared workshop key will be provided if you do not have one, but your own key is better (rate limits). **Never commit `.env`.**
+
+```dotenv
+LLM_BASE_URL=...
+LLM_API_KEY=...
+LLM_MODEL=...
+```
+
+```bash
+git checkout workshop-2-rag
+make setup      # + CPU or GPU torch, the 3 models (~2.5 GB), the Qdrant image
+make up         # Qdrant in Docker, the API on your machine
+make index      # build the index once, at home
+make check      # + Docker, LLM call, models, Qdrant points, /health, POST /ask
+```
+
+`make setup` prints `HW=cpu` or `HW=gpu` and why. A GPU is used only when `nvidia-smi` works and Docker can use it; force CPU with `make setup HW=cpu`.
