@@ -15,7 +15,7 @@ from pathlib import Path
 from rank_bm25 import BM25Okapi
 
 from . import guardrails as g
-from .tracing import observe, score_current_trace, tag_current_trace
+from .tracing import observe, score_current_trace, tag_current_span
 
 DATA = Path(os.getenv("CORPUS_PATH", Path(__file__).resolve().parent.parent / "data" / "articles.json"))
 TOKEN = re.compile(r"[\w؀-ۿ]+")
@@ -40,7 +40,7 @@ def load_index(path: str = str(DATA)) -> tuple[list[dict], BM25Okapi]:
     return docs, BM25Okapi([tokenize(d["text"]) for d in docs])
 
 
-@observe(name="retrieve")
+@observe(name="retrieve", as_type="retriever")
 def retrieve(question: str, k: int = 20) -> list[dict]:
     docs, bm25 = load_index()
     scores = bm25.get_scores(tokenize(question))
@@ -57,11 +57,11 @@ def rerank(question: str, docs: list[dict], k: int = 5) -> list[dict]:
     return sorted(docs, key=lambda d: d["rerank"], reverse=True)[:k]
 
 
-@observe(name="guard_context")
+@observe(name="guard_context", as_type="guardrail")
 def guard_context(docs: list[dict]) -> list[dict]:
     clean, flagged = g.filter_injected(docs)
     if flagged:
-        tag_current_trace(injection_blocked=[d["id"] for d in flagged])
+        tag_current_span(injection_blocked=[d["id"] for d in flagged])
     return clean
 
 
@@ -97,7 +97,7 @@ def generate(question: str, docs: list[dict]) -> str:
     return msg.choices[0].message.content or ""
 
 
-@observe(name="ask")
+@observe(name="ask", as_type="chain")
 def ask(question: str) -> dict:
     retrieved = retrieve(question)
     top = rerank(question, retrieved)

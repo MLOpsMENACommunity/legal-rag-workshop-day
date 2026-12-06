@@ -38,11 +38,12 @@ def score_current_trace(name: str, value: float, comment: str | None = None) -> 
     client.score_current_trace(name=name, value=value, comment=comment)
 
 
-def tag_current_trace(**metadata: Any) -> None:
+def tag_current_span(**metadata: Any) -> None:
+    """Attach metadata to the active span (Langfuse v4 metadata values are strings)."""
     client = get_client()
     if client is None:
         return
-    client.update_current_trace(metadata=metadata)
+    client.update_current_span(metadata={k: str(v) for k, v in metadata.items()})
 
 
 def flush() -> None:

@@ -76,7 +76,7 @@ curl -s -X POST localhost:8000/ask -H 'content-type: application/json' \
   -d '{"question":"What is the limitation period for a damages claim from an unlawful act?"}'
 ```
 
-Open **Tracing** in Langfuse: one `ask` trace with nested `retrieve`, `rerank`, `guard_context` and `generate` spans, and a `citation_valid` score.
+Open **Tracing** in Langfuse: one `ask` trace with nested `retrieve` (retriever), `rerank`, `guard_context` (guardrail) and `generate` (generation) observations, and a `citation_valid` score. The code uses the Langfuse Python SDK v4.
 
 Without `LLM_API_KEY` the generator quotes the best article (offline and deterministic). Set `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` to use a real LLM; the generation span then shows tokens and cost.
 
