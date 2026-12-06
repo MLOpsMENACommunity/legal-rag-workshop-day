@@ -54,7 +54,7 @@ up: hw-banner llm-mode
 
 down:
 	@$(API_STOP)
-	$(COMPOSE) down
+	$(COMPOSE) down --remove-orphans
 
 index:
 	@start=$$(date +%s); $(INDEX_CMD) && echo "index built in $$(( $$(date +%s) - start ))s"
