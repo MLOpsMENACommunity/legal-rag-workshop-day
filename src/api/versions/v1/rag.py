@@ -2,10 +2,9 @@ from fastapi import APIRouter, Request
 from langdetect import detect
 
 from src.config import Config
+from src.logger import Logger
 from src.prompt_template import build_llm_request, ensure_article_citations
 from src.schemas import InputRequest, LLMResponse, Payload
-from src.reranker.reranker import Reranker
-from src.logger import Logger
 
 logger = Logger().logger
 
@@ -102,3 +101,14 @@ async def answer(input_question: InputRequest, request: Request):
         )
 
     return response
+
+
+# POST /ask: the short path every workshop doc uses. Same handler, same response model.
+ask_router = APIRouter()
+ask_router.add_api_route(
+    "/ask",
+    answer,
+    methods=["POST"],
+    response_model=LLMResponse,
+    summary="Answer a legal question (alias of POST /api/v1/rag/answer)",
+)

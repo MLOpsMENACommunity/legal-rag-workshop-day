@@ -1,7 +1,10 @@
-from sentence_transformers import CrossEncoder
-from src.schemas import Payload
 from typing import List, Literal
+
+from sentence_transformers import CrossEncoder
+
 from src.logger import Logger
+from src.schemas import Payload
+
 logger = Logger().logger
 
 class Reranker:

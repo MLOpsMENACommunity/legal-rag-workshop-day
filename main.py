@@ -1,18 +1,21 @@
+import time
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from uuid import uuid4
+
+import torch
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-import torch
-from contextlib import asynccontextmanager
 from sentence_transformers import CrossEncoder
-from src.embeddings import EmbeddingModel
-from src.config import Config
-from src.retrieval import Retrieval
-from src.reranker import Reranker
+
 from src.api.versions.v1 import rag
+from src.config import Config
+from src.embeddings import EmbeddingModel
 from src.llm.factory import get_llm
 from src.logger import Logger
-from uuid import uuid4
-import time
-from datetime import datetime, timezone
+from src.reranker import Reranker
+from src.retrieval import Retrieval
+
 logger = Logger().logger
 
 
@@ -144,3 +147,4 @@ app.add_middleware(
     allow_headers=["*"],    
 )
 app.include_router(rag.rag_router)
+app.include_router(rag.ask_router)
