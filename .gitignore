@@ -230,3 +230,4 @@ logs
 # Downloaded inputs
 data/raw/*.pdf
 .api.pid
+.index-state/
