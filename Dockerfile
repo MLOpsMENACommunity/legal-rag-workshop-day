@@ -22,9 +22,14 @@ RUN apt-get update \
     && g++ --version \
     && rm -rf /var/lib/apt/lists/*
 
+# cpu: small CPU-only torch wheels (laptops, CI). cu132: CUDA torch for HW=gpu.
+ARG TORCH_VARIANT=cpu
+LABEL org.opencontainers.image.description="Arabic legal RAG backend (torch: ${TORCH_VARIANT})" \
+      torch.variant="${TORCH_VARIANT}"
+
 COPY pyproject.toml uv.lock ./
 
-RUN uv sync --frozen --no-dev --no-install-project
+RUN uv sync --frozen --no-dev --no-install-project --extra ${TORCH_VARIANT}
 
 COPY data/processed/articles.json ./data/processed/articles.json
 COPY src ./src

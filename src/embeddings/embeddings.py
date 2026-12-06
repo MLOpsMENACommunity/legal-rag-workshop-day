@@ -1,6 +1,6 @@
-from sentence_transformers import SentenceTransformer
-
 from typing import List, Literal
+
+from sentence_transformers import SentenceTransformer
 
 from src.logger import Logger
 

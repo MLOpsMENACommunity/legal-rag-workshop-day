@@ -1,5 +1,6 @@
-from pydantic import BaseModel, Field, field_validator
-import re 
+from pydantic import BaseModel, Field
+
+
 class InputRequest(BaseModel):
     question :str = Field()
         
