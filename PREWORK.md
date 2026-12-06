@@ -4,66 +4,43 @@
 
 ## 1. Install
 
-```bash
-# Docker + compose
-docker --version          # 24+
-docker compose version    # v2
+| Tool | Check |
+|---|---|
+| Git | `git --version` |
+| make | `make --version` (macOS: `xcode-select --install`) |
+| uv | `uv --version` · install: `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| Docker + Compose v2 | `docker --version` (24+) · `docker compose version` (v2) |
 
-# Python
-python --version          # 3.11+
+No system Python needed: uv installs **Python 3.13** for the project. On Windows, use **WSL 2**.
 
-# uv
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
+## 2. Clone, then set up every branch
 
-On Windows: WSL must be version 2.
-
-## 2. Pull the images in advance
-
-The most important step. Do it on your home connection, not the venue's:
-
-```bash
-docker pull qdrant/qdrant
-docker pull redis/redis-stack-server:latest
-docker pull langfuse/langfuse:2
-docker pull postgres:16-alpine
-```
-
-## 3. Repository and dependencies
+Do it at home, on your own connection: it downloads the models (~3 GB) and the Docker images.
 
 ```bash
 git clone https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
 cd legal-rag-workshop-day
-uv sync
+
+git checkout workshop-1-data && make setup && make check
+# put your LLM settings in .env (LLM_BASE_URL, LLM_API_KEY, LLM_MODEL), then:
+for b in workshop-2-rag workshop-3-evaluation workshop-4-serving workshop-5-observability; do
+  git checkout $b && make setup && make up && make index && make check && make down
+done
 ```
 
-## 4. Embedding models
+Each branch's own `PREWORK.md` lists what its `make check` verifies.
 
-Models download on first use. Download them now:
+## 3. The PDF (Workshop 1)
 
-```bash
-uv run python scripts/warm_cache.py
-```
+Download the Egyptian Civil Code from the [MLOps Practitioner handbook](https://drive.google.com/file/d/1NTXz0iNCPitlRezNLLqeDms8SVUZ8MGW/view), **Project 2**, and save it as `data/raw/civil_code_1948.pdf`.
 
-## 5. LLM API key
+## 4. GPU or CPU
 
-You need a key for an LLM provider, set in `.env`:
+`HW=auto` (default) picks the GPU only when `nvidia-smi` works and Docker can use it; force CPU with `HW=cpu`. `LLM=api` (default) uses the API in `.env`; `LLM=local` (NVIDIA GPU, Workshop 4 on) runs vLLM.
 
-```dotenv
-LLM_API_KEY=...
-LLM_BASE_URL=...
-LLM_MODEL=...
-```
+## 5. If `make check` is red
 
-A shared workshop key will be provided if you do not have one, but your own key is better (rate limits).
-
-## 6. Check everything works
-
-```bash
-make check
-```
-
-Everything must be **green**. If anything is red, ask in the workshop group **before** the day, not on the day.
+Fix the first red line (it ends with `FIX:`), then run `make check` again. `make doctor` shows your setup without printing secrets. Still stuck? Post the red line and the `make doctor` output in the workshop group **before** the day, not on the day.
 
 ---
 
@@ -71,4 +48,4 @@ Everything must be **green**. If anything is red, ask in the workshop group **be
 
 - Laptop and charger
 - A GitHub account
-- The Civil Code PDF (in `data/raw/`, DVC-tracked)
+- Everything above green
