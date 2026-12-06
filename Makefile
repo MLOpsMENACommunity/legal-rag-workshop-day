@@ -99,7 +99,7 @@ clean:
 ci:
 	@$(MAKE) --no-print-directory HW=cpu LLM=api _ci
 
-_ci: uv-python sync-locked lint test scope $(CI)
+_ci: uv-python env-file sync-locked lint test scope $(CI)
 
 # CI only: fail if uv.lock does not match pyproject.toml (students use `sync`).
 sync-locked:
