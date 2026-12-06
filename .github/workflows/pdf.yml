@@ -1,0 +1,30 @@
+name: Add the Civil Code PDF
+
+# Temporary helper: downloads the PDF, checks its md5 and commits it, then removes itself.
+on:
+  push:
+    branches: ["fix/workshop-1"]
+    paths: [".github/workflows/pdf.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify
+        run: |
+          curl -sSL --fail -m 300 -o data/raw/civil_code_1948.pdf "https://sadanykhalifa.com/uploads/Laws/1576751803.pdf"
+          ls -l data/raw/civil_code_1948.pdf
+          md5sum data/raw/civil_code_1948.pdf
+          echo "5086ef5f16f15d856278db943e58e948  data/raw/civil_code_1948.pdf" | md5sum -c -
+      - name: Commit the PDF
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/pdf.yml
+          git add data/raw/civil_code_1948.pdf
+          git commit -m "Add the Egyptian Civil Code PDF (md5 5086ef5f16f15d856278db943e58e948)"
+          git push
