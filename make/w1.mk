@@ -7,14 +7,16 @@ PDF_REQUIRED := 1
 
 SETUP += pdf-soft
 CHECKS += uv python sync pdf articles tests
-HELP += pdf count extract validate
+CI += extract-verify
+HELP += pdf count extract validate extract-verify
 
 HELP_pdf := download the Civil Code PDF from PDF_URL and check its md5
 HELP_count := count the articles in the PDF
 HELP_extract := PDF -> data/processed/articles.json
 HELP_validate := articles.json: schema + null/empty field report
+HELP_extract-verify := re-extract the PDF to a temp file: it must equal the committed articles.json
 
-.PHONY: pdf pdf-soft count extract validate chk-uv chk-python chk-sync chk-pdf chk-articles chk-tests
+.PHONY: pdf pdf-soft count extract validate extract-verify chk-uv chk-python chk-sync chk-pdf chk-articles chk-tests
 
 pdf:
 	@$(RUN) python scripts/pdf.py get --url "$(PDF_URL)"
@@ -27,6 +29,12 @@ count:
 
 extract:
 	$(RUN) python -m src.cli.extract
+
+extract-verify:
+	@tmp=$$(mktemp); ARTICLES_JSON=$$tmp $(RUN) python -m src.cli.extract >/dev/null \
+		&& cmp -s $$tmp data/processed/articles.json \
+		&& echo "the parser reproduces data/processed/articles.json exactly" \
+		|| { echo "the parser output differs from data/processed/articles.json"; rm -f $$tmp; exit 1; }; rm -f $$tmp
 
 validate:
 	$(RUN) python scripts/checks/w1.py articles
