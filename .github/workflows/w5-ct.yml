@@ -16,6 +16,8 @@ on:
   push:
     branches: [main]
     paths: ["workshops/05-observability-guardrails-mlops/app/data/articles.json"]
+  pull_request:
+    paths: [".github/workflows/w5-ct.yml", "workshops/05-observability-guardrails-mlops/app/w5/ct_pipeline.py"]
 
 defaults:
   run:
