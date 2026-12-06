@@ -62,3 +62,9 @@ def test_llm_defaults_target_a_hosted_api_not_vllm(monkeypatch):
     config = Config(_env_file=None)
     assert config.LLM_PROVIDER == "openai_compatible"
     assert config.LLM_BASE_URL != "http://vllm:8000/v1"
+
+
+def test_config_ignores_keys_meant_for_other_tools(tmp_path):
+    env_file = tmp_path / ".env"
+    env_file.write_text("MLFLOW_TRACKING_URI=sqlite:///mlflow.db\nJUDGE_MODEL=judge\n", encoding="utf-8")
+    assert Config(_env_file=env_file).COLLECTION_NAME
