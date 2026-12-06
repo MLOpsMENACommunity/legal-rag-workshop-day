@@ -1,6 +1,5 @@
 import re
 
-
 _ARABIC_DIACRITICS_RE = re.compile(r"[\u064B-\u065F\u0670]")
 _WHITESPACE_RE = re.compile(r"\s+")
 

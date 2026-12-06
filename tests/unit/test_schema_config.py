@@ -44,3 +44,21 @@ def test_committed_articles_json_matches_schema():
         Path("data/processed/articles.json").read_text(encoding="utf-8")
     ):
         ExtractedRecord.model_validate(rec)
+
+
+def test_llm_model_is_read_from_llm_model_or_its_old_name(monkeypatch):
+    monkeypatch.delenv("LLM_MODEL_NAME", raising=False)
+    monkeypatch.setenv("LLM_MODEL", "provider/model-a")
+    assert Config(_env_file=None).LLM_MODEL_NAME == "provider/model-a"
+
+    monkeypatch.delenv("LLM_MODEL")
+    monkeypatch.setenv("LLM_MODEL_NAME", "provider/model-b")
+    assert Config(_env_file=None).LLM_MODEL_NAME == "provider/model-b"
+
+
+def test_llm_defaults_target_a_hosted_api_not_vllm(monkeypatch):
+    for key in ("LLM_PROVIDER", "LLM_BASE_URL"):
+        monkeypatch.delenv(key, raising=False)
+    config = Config(_env_file=None)
+    assert config.LLM_PROVIDER == "openai_compatible"
+    assert config.LLM_BASE_URL != "http://vllm:8000/v1"
