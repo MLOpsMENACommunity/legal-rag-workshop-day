@@ -50,7 +50,7 @@ HELP_clean := remove caches and logs (keeps .env, .venv and data)
 
 MAKE_SUB := $(MAKE) --no-print-directory HW=$(HW_MODE) LLM=$(LLM)
 
-.PHONY: help setup _setup check test lint doctor clean hw-banner uv-python env-file sync ci _ci scope
+.PHONY: help setup _setup check test lint doctor clean hw-banner uv-python env-file sync sync-locked ci _ci scope
 
 help:
 	@echo "Workshop $(WORKSHOP) branch. Usage: make <target> [HW=auto|cpu|gpu] [LLM=api|local]"
@@ -99,4 +99,8 @@ clean:
 ci:
 	@$(MAKE) --no-print-directory HW=cpu LLM=api _ci
 
-_ci: uv-python sync lint test scope $(CI)
+_ci: uv-python sync-locked lint test scope $(CI)
+
+# CI only: fail if uv.lock does not match pyproject.toml (students use `sync`).
+sync-locked:
+	$(UV) sync --locked --python $(PYTHON_VERSION) $(SYNC_ARGS)
