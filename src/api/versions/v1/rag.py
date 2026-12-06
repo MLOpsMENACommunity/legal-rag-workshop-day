@@ -1,11 +1,11 @@
 from fastapi import APIRouter, Request
+from fastapi.concurrency import run_in_threadpool
 from langdetect import detect
 
 from src.config import Config
+from src.logger import Logger
 from src.prompt_template import build_llm_request, ensure_article_citations
 from src.schemas import InputRequest, LLMResponse, Payload
-from src.reranker.reranker import Reranker
-from src.logger import Logger
 
 logger = Logger().logger
 
@@ -69,7 +69,10 @@ async def answer(input_question: InputRequest, request: Request):
 
     payloads = get_payload_from_points(points)
 
-    reanked_payloads = reranker.rerank(
+    # The cross-encoder is synchronous and slow on CPU: run it in a worker thread so
+    # one rerank does not block the event loop (and every other request) meanwhile.
+    reanked_payloads = await run_in_threadpool(
+        reranker.rerank,
         query=input_question.question,
         payloads=payloads,
         lang=lang,
@@ -102,3 +105,14 @@ async def answer(input_question: InputRequest, request: Request):
         )
 
     return response
+
+
+# POST /ask: the short path every workshop doc uses. Same handler, same response model.
+ask_router = APIRouter()
+ask_router.add_api_route(
+    "/ask",
+    answer,
+    methods=["POST"],
+    response_model=LLMResponse,
+    summary="Answer a legal question (alias of POST /api/v1/rag/answer)",
+)
