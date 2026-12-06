@@ -48,108 +48,69 @@ git checkout workshop-2-rag   # at each checkpoint, move to the next branch
 | Tool | Version | Check |
 |---|---|---|
 | Git | any recent | `git --version` |
-| Docker + Compose | Docker 24+, Compose v2 | `docker --version` · `docker compose version` |
-| Python | **3.13** (the code repo requires `>=3.13`) | `python --version` |
+| make | any (macOS: `xcode-select --install`, Linux/WSL: `sudo apt install make`) | `make --version` |
 | uv | latest | `uv --version` |
+| Docker + Compose | Docker 24+, Compose v2 | `docker --version` · `docker compose version` |
 
 ```bash
 # install uv (macOS / Linux / WSL)
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-On Windows use **WSL 2**. You also need a **GitHub account**.
+You do **not** need to install Python: `make setup` uses uv to install **Python 3.13** for the project. On Windows use **WSL 2**. You also need a **GitHub account**.
 
-### 1. Clone both repositories
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
-git clone https://github.com/OmarFarghaly/ArabicLegalDocumentProject.git
-cd ArabicLegalDocumentProject
+cd legal-rag-workshop-day
+git checkout workshop-1-data
 ```
 
-### 2. Download the Arabic legal PDF (the Egyptian Civil Code)
+The code is in the workshop branches, taken from the reference implementation, [OmarFarghaly/ArabicLegalDocumentProject](https://github.com/OmarFarghaly/ArabicLegalDocumentProject). You do not need to clone it separately.
 
-The raw PDF is **not** in either repository: in the code repo it is only a DVC pointer (`data/raw/civil_code_1948.pdf.dvc`) with no public remote, so `dvc pull` will not work.
+### 2. Every branch: `make setup`, then `make check`
+
+```bash
+make setup      # Python 3.13, dependencies, .env, models, Docker images (safe to run again)
+make check      # one green/red line per check; every line must be green
+```
+
+From `workshop-2-rag` on, also run `make up` (start the stack) and `make index` (build the Qdrant index) before `make check`. [`PREWORK.md`](PREWORK.md) on each branch lists exactly what that branch checks.
+
+### 3. Download the Arabic legal PDF (Workshop 1)
 
 1. Open the **MLOps Practitioner — Mini Projects and Final Project Handbook**:
    👉 https://drive.google.com/file/d/1NTXz0iNCPitlRezNLLqeDms8SVUZ8MGW/view
-2. Go to **Project 2 — LLM / RAG · Arabic Legal Document Q&A** and download the Egyptian Civil Code PDF from there.
-3. Save it in the code repo as:
+2. Go to **Project 2 — LLM / RAG · Arabic Legal Document Q&A** and download the Egyptian Civil Code PDF.
+3. Save it as `data/raw/civil_code_1948.pdf`, or run `make pdf PDF_URL=<direct link>`.
 
-```text
-ArabicLegalDocumentProject/data/raw/civil_code_1948.pdf
-```
+`make check` verifies its md5. The parsed corpus (`data/processed/articles.json`) is committed, so Workshops 2–5 work without the PDF.
 
-> Can't get the PDF? The parsed corpus is already in the repo at `data/processed/articles.json`, so you can still follow Workshops 2–5. You need the PDF for Workshop 1.
+### 4. Your LLM settings in `.env`
 
-### 3. Create your `.env`
-
-```bash
-cp .env.example .env
-```
-
-Then edit `.env`:
+`make setup` creates `.env` from `.env.example`. Fill in any OpenAI-compatible API:
 
 ```dotenv
-# point the parser at the PDF you downloaded
-RAW_PDF=data/raw/civil_code_1948.pdf
-
-# Hugging Face token (optional, avoids download rate limits)
-HF_TOKEN=hf_...
-
-# API-based LLM — we do not run vLLM in the room (no GPUs)
-LLM_API_KEY=...
 LLM_BASE_URL=...
+LLM_API_KEY=...
 LLM_MODEL=...
 ```
 
 A shared workshop key will be provided if you do not have one, but your own key is better (rate limits). **Never commit `.env`.**
 
-### 4. Install the Python dependencies
+### 5. GPU or CPU
 
-```bash
-uv sync
-```
+- `HW=auto` (the default) uses the GPU only when `nvidia-smi` works **and** Docker can use the GPU; otherwise CPU. macOS is always CPU. Force it with `make setup HW=cpu` or `make up HW=gpu`.
+- `LLM=api` (the default) generates with the API in `.env`. `LLM=local` (Workshop 4 on, NVIDIA GPU only) serves the model with vLLM: `make up HW=gpu LLM=local`.
 
-### 5. Download the models in advance
+### 6. The API
 
-The embedding and reranker models are downloaded on first use. If 30 people download them on the venue Wi-Fi, nobody will. Download them now:
+`POST /ask` with `{"question": "..."}` (also on the original path `POST /api/v1/rag/answer`), on http://localhost:4000. `make ask Q="ما هو سن الرشد؟"` asks it from the terminal.
 
-```bash
-uv run python -c "
-from huggingface_hub import snapshot_download
-for m in ['Qwen/Qwen3-Embedding-0.6B',
-          'Omartificial-Intelligence-Space/Arabic-Triplet-Matryoshka-V2',
-          'Qwen/Qwen3-Reranker-0.6B']:
-    print('downloading', m); snapshot_download(m)
-"
-```
+### 7. When `make check` is red
 
-### 6. Pull the Docker images
-
-```bash
-docker pull qdrant/qdrant
-docker pull redis/redis-stack-server:latest
-docker pull langfuse/langfuse:2      # Workshop 5
-docker pull postgres:16-alpine       # Workshop 5 (Langfuse database)
-```
-
-### 7. Check that everything works
-
-```bash
-# Python side
-uv run python -c "import fitz, qdrant_client, sentence_transformers, fastapi; print('python OK')"
-
-# the PDF is where the parser expects it
-ls -lh data/raw/civil_code_1948.pdf
-
-# infrastructure
-docker compose up -d qdrant redis
-docker compose ps          # both should be "running"
-docker compose down
-```
-
-All green? You are ready. ✅
+Each red line ends with `FIX:` and the command that fixes it. Fix from the top, then run `make check` again. `make doctor` prints your OS, hardware and mode, Python, uv, Docker, free disk and which `.env` keys are set (never their values). Still red? Post the red line and the `make doctor` output in the workshop group **before** the day.
 
 ### 8. On the day: pairs and one repo per pair
 
