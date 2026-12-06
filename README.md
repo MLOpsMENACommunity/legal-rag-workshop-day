@@ -32,11 +32,10 @@ curl -LsSf https://astral.sh/uv/install.sh | sh     # once per machine
 git clone -b workshop-1-data https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
 cd legal-rag-workshop-day
 make setup      # Python 3.13, dependencies, .env (safe to run again)
-make pdf PDF_URL=<direct link to the PDF>   # or save it yourself as data/raw/civil_code_1948.pdf
 make check      # every line green = ready
 ```
 
-The PDF is the Egyptian Civil Code from the [MLOps Practitioner handbook](https://drive.google.com/file/d/1NTXz0iNCPitlRezNLLqeDms8SVUZ8MGW/view), Project 2. `make check` verifies its md5, so a wrong or partial file shows up red.
+The Egyptian Civil Code PDF is in the repo: [`data/raw/civil_code_1948.pdf`](data/raw/civil_code_1948.pdf) (Law 131 of 1948, bilingual Arabic/English). `make check` verifies its md5, and `make extract-verify` checks that the parser turns it into exactly the committed `articles.json`.
 
 During the workshop:
 
