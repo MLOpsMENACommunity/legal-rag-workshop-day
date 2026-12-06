@@ -39,7 +39,7 @@ make check      # every line green = ready
 | Command | What it does |
 |---|---|
 | `make up` / `make down` | start / stop the full stack in Docker: Qdrant, Redis, indexer, backend (+ vLLM with `LLM=local`) |
-| `make index` | rebuild the index (the indexer skips it when `articles.json` did not change) |
+| `make index` | restore the index snapshot or rebuild it (`FORCE=1`); `make up` does it first |
 | `make ask Q="ما هو سن الرشد؟"` | ask the backend one question (`POST /ask`) |
 | `make cache-demo` | ask the same question twice: the second answer comes from the semantic cache |
 | `make load` | a small concurrent load test against `/ask` |
