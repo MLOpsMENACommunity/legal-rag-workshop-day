@@ -51,7 +51,7 @@ def llm() -> int:
     from openai import OpenAI
 
     base_url = os.environ.get("CHECK_LLM_BASE_URL") or value("LLM_BASE_URL") or None
-    model = value("LLM_MODEL", "LLM_MODEL_NAME")
+    model = os.environ.get("CHECK_LLM_MODEL") or value("LLM_MODEL", "LLM_MODEL_NAME")
     client = OpenAI(base_url=base_url, api_key=value("LLM_API_KEY") or "EMPTY", timeout=30, max_retries=0)
     start = time.perf_counter()
     try:
