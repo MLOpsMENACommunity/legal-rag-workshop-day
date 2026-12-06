@@ -1,227 +1,155 @@
-# From PDF to Production — Arabic Legal RAG in One Day
+# Workshop 1 — Arabic Corpus Engineering
 
-**MLOps MENA Community** · Full-day offline workshop · 10:00 → 17:00
+**MLOps MENA Bootcamp · From PDF to Production — Arabic Legal RAG in One Day**
+Presenter: Mohammed Samy · [Slides](https://claude.ai/artifact/R2Mcwur69puABdJoYSSdXQ) · Opening slides: [AI Architecture Design](https://claude.ai/artifact/JwPnPDyYNrJcdyH3Yb7ApW)
 
-📊 Opening slides: [Opening & AI Architecture Design](https://claude.ai/artifact/JwPnPDyYNrJcdyH3Yb7ApW)
+> **This branch is Workshop 1.** It contains the data part only: the PDF parser, the CLI and the corpus tests. No embeddings, no API yet.
+> The code is taken from the reference implementation, [OmarFarghaly/ArabicLegalDocumentProject](https://github.com/OmarFarghaly/ArabicLegalDocumentProject), cut at the point this workshop needs.
 
-In one day we build a RAG system over the **Egyptian Civil Code** — from the raw bilingual PDF to an observed, evaluated service protected by a CI quality gate.
+## One branch per workshop
 
-The project is `Project 2 — LLM / RAG · Arabic Legal Document Q&A` from the MLOps Practitioner Handbook, split into five workshops.
+Each branch builds on the one before it. Start the day on `workshop-1-data` and switch branch at every checkpoint.
 
----
-
-## Repositories you need
-
-| Repository | What it is |
-|---|---|
-| **This repo** — [MLOpsMENACommunity/legal-rag-workshop-day](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day) | Workshop guides, agenda, slides links |
-| **The code** — [OmarFarghaly/ArabicLegalDocumentProject](https://github.com/OmarFarghaly/ArabicLegalDocumentProject) | The reference implementation every workshop builds on (parser, hybrid retrieval, RAG API, cache, evaluation data) |
-
----
-
-## Setup — do all of this before the day
-
-> ⚠️ Setup takes about two hours if you leave it for the day. Do it at home, on your own connection.
-
-### 0. What you need installed
-
-| Tool | Version | Check |
+| Branch | Workshop | What the code contains |
 |---|---|---|
-| Git | any recent | `git --version` |
-| Docker + Compose | Docker 24+, Compose v2 | `docker --version` · `docker compose version` |
-| Python | **3.13** (the code repo requires `>=3.13`) | `python --version` |
-| uv | latest | `uv --version` |
+| [`workshop-1-data`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-1-data) | W1 · Arabic Corpus Engineering **← you are here** | Parser, CLI, corpus `articles.json`, corpus tests |
+| [`workshop-2-rag`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-2-rag) | W2 · Hybrid Retrieval & RAG API | + embeddings, Qdrant index, hybrid retrieval, reranker, LLM client, prompt, `/ask` API |
+| [`workshop-3-evaluation`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-3-evaluation) | W3 · RAG Evaluation | + evaluation notebooks (retrieval and RAGAS answers) and result charts |
+| [`workshop-4-serving`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-4-serving) | W4 · Serving & Performance Optimization | + semantic cache (Redis), Dockerfile, full `docker compose` with vLLM, indexer |
+| [`workshop-5-observability`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-5-observability) | W5 · Observability, Guardrails & CI/CD | + Langfuse, guardrails, CI/CD/CT workflows (`w5/`, `.github/workflows/`) |
 
 ```bash
-# install uv (macOS / Linux / WSL)
-curl -LsSf https://astral.sh/uv/install.sh | sh
+git fetch origin
+git checkout workshop-1-data
 ```
 
-On Windows use **WSL 2**. You also need a **GitHub account**.
+## Run this branch
 
-### 1. Clone both repositories
+Prerequisites: Git, [uv](https://docs.astral.sh/uv/), Python 3.13. Full machine setup: [`PREWORK.md`](PREWORK.md).
 
 ```bash
-git clone https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
-git clone https://github.com/OmarFarghaly/ArabicLegalDocumentProject.git
-cd ArabicLegalDocumentProject
-```
-
-### 2. Download the Arabic legal PDF (the Egyptian Civil Code)
-
-The raw PDF is **not** in either repository: in the code repo it is only a DVC pointer (`data/raw/civil_code_1948.pdf.dvc`) with no public remote, so `dvc pull` will not work.
-
-1. Open the **MLOps Practitioner — Mini Projects and Final Project Handbook**:
-   👉 https://drive.google.com/file/d/1NTXz0iNCPitlRezNLLqeDms8SVUZ8MGW/view
-2. Go to **Project 2 — LLM / RAG · Arabic Legal Document Q&A** and download the Egyptian Civil Code PDF from there.
-3. Save it in the code repo as:
-
-```text
-ArabicLegalDocumentProject/data/raw/civil_code_1948.pdf
-```
-
-> Can't get the PDF? The parsed corpus is already in the repo at `data/processed/articles.json`, so you can still follow Workshops 2–5. You need the PDF for Workshop 1.
-
-### 3. Create your `.env`
-
-```bash
+git clone -b workshop-1-data https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
+cd legal-rag-workshop-day
 cp .env.example .env
-```
-
-Then edit `.env`:
-
-```dotenv
-# point the parser at the PDF you downloaded
-RAW_PDF=data/raw/civil_code_1948.pdf
-
-# Hugging Face token (optional, avoids download rate limits)
-HF_TOKEN=hf_...
-
-# API-based LLM — we do not run vLLM in the room (no GPUs)
-LLM_API_KEY=...
-LLM_BASE_URL=...
-LLM_MODEL=...
-```
-
-A shared workshop key will be provided if you do not have one, but your own key is better (rate limits). **Never commit `.env`.**
-
-### 4. Install the Python dependencies
-
-```bash
 uv sync
+# put the Civil Code PDF at data/raw/civil_code_1948.pdf (handbook Drive link, Project 2)
+uv run python -m src.cli.count_pdf_articles   # how many articles does the PDF contain?
+uv run python -m src.cli.extract              # PDF -> data/processed/articles.json
+uv run python -m src.cli.validate_json        # schema + checks
+uv run pytest -q
 ```
 
-### 5. Download the models in advance
+---
 
-The embedding and reranker models are downloaded on first use. If 30 people download them on the venue Wi-Fi, nobody will. Download them now:
+## The workshop
 
-```bash
-uv run python -c "
-from huggingface_hub import snapshot_download
-for m in ['Qwen/Qwen3-Embedding-0.6B',
-          'Omartificial-Intelligence-Space/Arabic-Triplet-Matryoshka-V2',
-          'Qwen/Qwen3-Reranker-0.6B']:
-    print('downloading', m); snapshot_download(m)
-"
+*PDF parsing · normalization · validation*
+
+**70 minutes · 10:20 – 11:30** · [Slides](https://claude.ai/artifact/R2Mcwur69puABdJoYSSdXQ)
+
+## Goal
+
+Turn the bilingual, two-column Egyptian Civil Code PDF into `articles.json` — **one record per article**, with its hierarchy and citation, validated by tests.
+
+## Why this is the most important workshop of the day
+
+People come to RAG wanting to work on embeddings and vector databases. In practice, **most Arabic RAG failures happen here**, in parsing. A silent parsing bug becomes a hallucination three steps later, and the model gets the blame.
+
+The message to land: **the PDF is not your corpus — it is your raw input.**
+
+## Code we walk through
+
+`src/parsing/pdf_parser.py` from the [reference repo](https://github.com/OmarFarghaly/ArabicLegalDocumentProject/blob/main/src/parsing/pdf_parser.py) — around 400 lines, every decision deliberate.
+
+| Function | Concept it teaches |
+|----------|--------------------|
+| `extract_word_lines()` | Separating Arabic/English columns by coordinates, not by text dump |
+| `scalar_pos()` | Page + y → one number, so the whole document can be ordered |
+| `extract_bold_english_lines()` | Bold text as a heading signal, instead of regex on content |
+| `build_context_timeline()` | Tracking Part/Book/Chapter/Section while scanning |
+| `find_articles()` | `Article 451` (a heading) vs `Article 444.` (a reference in text) |
+| `find_repealed_ranges()` | Repealed articles — flag, never delete |
+| `strip_arabic_article_label()` | Removing the leading Arabic article label |
+
+Note the sort key on `arabic_lines`:
+
+```python
+key=lambda l: (l.page, round(l.y0, 1), -l.x0)   # -x0 is the RTL fix
 ```
 
-### 6. Pull the Docker images
+This is the nicest line in the parser: one minus sign solves right-to-left ordering.
 
-```bash
-docker pull qdrant/qdrant
-docker pull redis/redis-stack-server:latest
-docker pull langfuse/langfuse:2      # Workshop 5
-docker pull postgres:16-alpine       # Workshop 5 (Langfuse database)
+## Target schema
+
+```json
+{
+  "article_number": 147,
+  "book": "Obligations or Personal Rights",
+  "chapter": "Sources of Obligations",
+  "section": "Contracts",
+  "topic": "The Effects of a Contract",
+  "text_ar": "...",
+  "text_en": "...",
+  "is_repealed": false,
+  "source_page": 34,
+  "citation": "Egyptian Civil Code, Article 147"
+}
 ```
 
-### 7. Check that everything works
+> Teaching point: the reference repo writes `ar_text`; the handbook specifies `text_ar`. A small mismatch, but it breaks anyone building on top. Spend a minute on why a schema must be a written contract, not an assumption.
 
-```bash
-# Python side
-uv run python -c "import fitz, qdrant_client, sentence_transformers, fastapi; print('python OK')"
+## Real challenges in Arabic legal data
 
-# the PDF is where the parser expects it
-ls -lh data/raw/civil_code_1948.pdf
+The core of the workshop. Show a before/after on a real article for each:
 
-# infrastructure
-docker compose up -d qdrant redis
-docker compose ps          # both should be "running"
-docker compose down
+1. **Two-column layouts interleave** — `pdftotext` mixes Arabic and English mid-sentence
+2. **RTL and glyph issues** — text comes back reversed or with broken letters
+3. **Arabic-Indic numerals** — ١٤٧ → 147, stored as an integer you can sort and range-query
+4. **Repealed articles** — articles 54–80 are repealed. "This article was repealed" is a correct, useful answer; a system that drops them hallucinates around the gap
+5. **Hierarchy lives in headings** — capture it in the same pass; far cheaper than re-parsing
+6. **Diacritics, hamza and alef forms** — the same word becomes different tokens without consistent normalization
+
+## Timeline
+
+| Time | Activity |
+|------|----------|
+| 10 min | The PDF on screen; `pdftotext` on two pages so the room sees the mess |
+| 15 min | Coordinate-based extraction and why it works (`extract_word_lines`) |
+| 10 min | The context timeline — how article 147 knows its chapter |
+| **checkpoint** | Everyone has `articles.json` with 1000+ records |
+| 15 min | **Hands-on:** validation tests, written by participants |
+| 10 min | Chunking by article, not token count — why 512-token windows destroy citations |
+| 10 min | DVC: `dvc add` for the PDF and JSON + a `dvc.yaml` stage |
+
+## Hands-on
+
+Participants write `tests/test_corpus.py` themselves, with four assertions:
+
+```python
+def test_article_numbers_contiguous(articles): ...
+def test_every_record_has_arabic_text(articles): ...
+def test_no_record_is_absurdly_long(articles): ...   # a giant record = a failed split
+def test_repealed_articles_are_flagged(articles): ...  # 54–80
 ```
 
-All green? You are ready. ✅
+Quick to write, and it surfaces real bugs immediately.
 
-### 8. On the day: pairs and one repo per pair
+## Acceptance check
 
-- Enas will put you in **pairs**. You and your partner finish the project together.
-- Each pair creates **one GitHub repository** (fork the code repo or push your clone to a new repo) and adds the partner as a collaborator.
-- Each person owns a part of the system. Work on a **branch**, open a **pull request**, and your partner **reviews** it. Merge only what passes the checks.
+- [ ] `articles.json` exists, one record per article
+- [ ] `article_number` is an integer in Western digits
+- [ ] 20 random articles checked by eye — Arabic reads correctly, not reversed
+- [ ] Repealed articles have `is_repealed: true`
+- [ ] All 4 tests pass
+- [ ] `dvc status` is clean
 
-### Stuck?
+## Failure modes
 
-Ask **Claude or ChatGPT first** and try to solve it yourself — that is a skill in its own right. Still stuck after that? Enas and Aya will go round the room and help.
+- **Someone rushes to embeddings without validation.** Stop them.
+- **"Why not have an LLM do the parsing?"** A fair question. Answer: expensive, non-deterministic, and not reproducible. Leave room: a hybrid (rules plus an LLM for edge cases) is a respectable design.
+- **PyMuPDF fails to install** — common on Apple Silicon. PREWORK covers it.
 
----
+## Out of scope
 
-## The five workshops
+OCR, scanned PDFs, table extraction. Our PDF is text-based by design.
 
-| # | Workshop | Focus | Duration | Slides | Deliverable |
-|---|----------|-------|----------|--------|-------------|
-| 1 | [**Arabic Corpus Engineering**](workshops/01-data-and-corpus/) | PDF parsing · normalization · validation | 70 min | [deck](https://claude.ai/artifact/R2Mcwur69puABdJoYSSdXQ) | `articles.json` — one validated record per article |
-| 2 | [**Hybrid Retrieval & RAG API**](workshops/02-rag-core-and-api/) | Dense + BM25 · RRF · reranking · citations | 70 min | [deck](https://claude.ai/artifact/BbPbJbKV2y9sobLcSyumry) | `/ask` returns an answer plus article citations |
-| 3 | [**RAG Evaluation**](workshops/03-evaluation/) | RAGAS · golden sets · MLflow experiments | 60 min | [deck](https://claude.ai/artifact/PYnKQ9vs7zX3EQQZEkNzZj) | RAGAS scores on a golden set + MLflow runs |
-| 4 | [**Serving & Performance Optimization**](workshops/04-serving-and-optimization/) | Docker Compose · load testing · caching | 60 min | [deck](https://claude.ai/artifact/P7LZaFuAG6uNhMnrqF1hWV) | `docker compose up` + measured p95 |
-| 5 | [**Observability, Guardrails & CI/CD**](workshops/05-observability-guardrails-mlops/) | Langfuse · injection defence · quality gates | 65 min | [deck](https://claude.ai/artifact/B6v8TmYNqgmMyWjSW34UAe) | Langfuse traces + guardrails + CI gate |
-
-Minute-by-minute timing is in [AGENDA.md](AGENDA.md). Setup is in the [Setup](#setup--do-all-of-this-before-the-day) section above.
-
----
-
-## Evaluation vs Observability vs Guardrails
-
-These three are often confused, but each does a different job:
-
-| | Evaluation | Observability | Guardrails |
-|---|---|---|---|
-| The question | Is it good enough to ship? | What is it doing right now, and why? | Should this one answer go out? |
-| When | Before release, on every PR | After release, on live traffic | Inline, during every request |
-| Works on | A fixed golden set | Real requests, sampled | The single request in flight |
-| Produces | Scores | Traces, dashboards, alerts | Allow / block / redact |
-| Stops a bad answer? | No — it stops a bad release | No — it tells you afterwards | Yes — that is its job |
-| Tools today | RAGAS · MLflow · CI gate | Langfuse · Prometheus · Grafana | PII scan · injection checks · rate limits |
-| Think of it as | The exam | The dashcam | The brakes |
-
----
-
-## Reference implementation
-
-All code covered in the workshops is based on **Omar Farghaly's** repository:
-
-> https://github.com/OmarFarghaly/ArabicLegalDocumentProject
-
-It is genuinely production-shaped, so we do not build from scratch: we take it apart, understand why each decision was made, and add what is missing.
-
-**Main change:** the original repo serves the LLM with `vLLM` and requires a GPU (`gpus: all` in the compose file). That is not possible in a workshop room, so we use an **API-based LLM** and keep vLLM as an on-screen demo only.
-
-### What we reuse from the reference repo
-
-| Component | Location |
-|-----------|----------|
-| Column-aware bilingual PDF parser | `src/parsing/pdf_parser.py` |
-| Hybrid retrieval (dense + BM25 + RRF) | `src/retrieval/retrieval.py` |
-| Qdrant index building | `src/vectordb/build_index.py` |
-| RAG endpoint + citation enforcement | `src/api/versions/v1/rag.py` |
-| Reranker | `src/reranker/` |
-| Semantic cache (Redis) | `src/cache/` |
-| Ready QA benchmark | `evaluation/data/civil_code_rag_qa_benchmark.json` |
-| Retrieval eval @ k=10 ± reranker | `experiments/evaluation_retrivel.ipynb` |
-
-### What is missing and we build
-
-- RAGAS evaluation as code, not a notebook
-- MLflow tracking for chunking experiments
-- Langfuse tracing
-- Guardrails: PII detection and prompt injection inside retrieved documents
-- A real CI gate (lint currently runs with `continue-on-error: true`, so it never blocks)
-
----
-
-## Out of scope for the day
-
-Deliberately excluded so the day can finish:
-
-- vLLM self-hosting (demo only)
-- Airflow / continuous training
-- Terraform / IaC
-- Canary rollouts
-- Knowledge distillation
-
-All are take-home extensions on the same repository.
-
----
-
-## After the day
-
-For research directions — fine-tuning, RAFT, agentic pipelines — see:
-
-> https://github.com/ayanasser/LegalPolicy_LLM
