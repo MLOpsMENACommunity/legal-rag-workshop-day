@@ -14,6 +14,6 @@ workshop that introduces it, on the lowest branch where it appears, then merge f
 - Tooling: `Makefile` `make/w1.mk` `scripts/hw.sh` `scripts/run_checks.sh` `scripts/doctor.sh` `scripts/check_scope.sh` `scripts/pdf.py` `scripts/checks/w1.py`
 - CI: `.github/workflows/ci.yml`
 - Python project: `pyproject.toml` `uv.lock` `.python-version` `.env.example` `.gitignore`
-- Data: `.dvc/**` `.dvcignore` `data/raw/.gitignore` `data/raw/civil_code_1948.pdf.dvc` `data/processed/articles.json`
+- Data: `.dvc/**` `.dvcignore` `data/raw/.gitignore` `data/raw/civil_code_1948.pdf.dvc` `data/raw/civil_code_1948.pdf` `data/processed/articles.json`
 - Code: `src/cli/**` `src/config/**` `src/logger/**` `src/parsing/**` `src/schemas/**` `src/utils/**`
 - Tests: `tests/__init__.py` `tests/conftest.py` `tests/unit/__init__.py` `tests/unit/test_arabic_text.py` `tests/unit/test_pdf_parser.py` `tests/unit/test_schema_config.py`
