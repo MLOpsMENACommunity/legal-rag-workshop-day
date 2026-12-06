@@ -3,6 +3,8 @@ name: W5 CT
 # Continuous Training: re-index the knowledge base and re-evaluate when something changes.
 # Triggers: a schedule, a manual run, a new corpus, or an event sent by monitoring
 # (e.g. a drift alert: POST /repos/{owner}/{repo}/dispatches with event_type "drift-alert").
+# It lives on main because GitHub only runs schedules and dispatch events from the default branch;
+# it runs the code of the workshop-5-observability branch.
 on:
   schedule:
     - cron: "0 3 * * 1" # every Monday 03:00 UTC
@@ -13,21 +15,18 @@ on:
         default: manual
   repository_dispatch:
     types: [drift-alert, new-data]
-  push:
-    branches: [main]
-    paths: ["workshops/05-observability-guardrails-mlops/app/data/articles.json"]
-  pull_request:
-    paths: [".github/workflows/w5-ct.yml", "workshops/05-observability-guardrails-mlops/app/w5/ct_pipeline.py"]
 
 defaults:
   run:
-    working-directory: workshops/05-observability-guardrails-mlops/app
+    working-directory: w5/app
 
 jobs:
   retrain-evaluate-register:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: workshop-5-observability
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.13"
@@ -41,7 +40,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: index-manifest-${{ github.run_number }}
-          path: workshops/05-observability-guardrails-mlops/app/artifacts/manifest.json
+          path: w5/app/artifacts/manifest.json
       - name: Summary
         if: always()
         run: |
