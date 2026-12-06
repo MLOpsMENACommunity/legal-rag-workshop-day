@@ -1,4 +1,4 @@
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,10 +21,16 @@ class Config(BaseSettings):
     ENSURE_ASCII: bool = False
     INDENT: int = 2
 
-    LLM_PROVIDER: str = "vllm"
-    LLM_MODEL_NAME: str = ""
-    LLM_MODEL_NAME: str = "" #NOT YET SET
-    LLM_BASE_URL: str = "http://vllm:8000/v1"
+    # openai_compatible: any hosted OpenAI-compatible API (the classroom default).
+    # vllm: the local vLLM server from Workshop 4 (adds vLLM-only sampling options).
+    LLM_PROVIDER: str = "openai_compatible"
+    # The docs say LLM_MODEL; LLM_MODEL_NAME (the original name) still works.
+    LLM_MODEL_NAME: str = Field(
+        default="",
+        validation_alias=AliasChoices("LLM_MODEL", "LLM_MODEL_NAME"),
+    )
+    # Empty means the OpenAI default endpoint; vLLM mode sets http://vllm:8000/v1.
+    LLM_BASE_URL: str | None = None
     LLM_API_KEY: str = "EMPTY"
     LLM_TIMEOUT_SECONDS: int = 120
     LLM_MAX_NEW_TOKENS: int = 512
