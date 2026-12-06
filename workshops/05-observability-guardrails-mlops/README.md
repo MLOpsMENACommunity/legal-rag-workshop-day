@@ -16,6 +16,104 @@ In a legal domain, that is not a bug — it is a liability.
 
 The workshop opens with the same **Evaluation vs Observability vs Guardrails** slide from W3, this time from the production angle.
 
+## Hands-on code in this folder
+
+```
+05-observability-guardrails-mlops/
+├── langfuse/                 # the official Langfuse self-hosting docker compose
+│   ├── docker-compose.yml    # web, worker, postgres, clickhouse, redis, minio
+│   └── .env.example          # creates an org, a project and API keys on first start
+└── app/                      # a small, fully traced RAG over the Civil Code
+    ├── w5/rag.py             # retrieve → rerank → guard → generate → enforce citations (@observe spans)
+    ├── w5/guardrails.py      # PII redaction, injection filter, token-bucket rate limit, citation check
+    ├── w5/api.py             # FastAPI /ask (429 + Retry-After) and /health
+    ├── w5/eval_gate.py       # the CI quality gate on data/golden.jsonl
+    ├── w5/ct_pipeline.py     # continuous training: re-index, evaluate, write a manifest
+    ├── w5/smoke_langfuse.py  # sends traces and checks they arrived in Langfuse
+    ├── data/articles.json    # 1,087 articles (from the reference repo)
+    ├── data/golden.jsonl     # 12 golden questions with their expected articles
+    ├── tests/                # pytest
+    └── Dockerfile
+```
+
+The workflows live at the repository root, because GitHub only reads `.github/workflows/`:
+
+| Workflow | What it is | Triggers |
+|---|---|---|
+| `w5-ci.yml` | **CI**: Ruff lint (blocking), format check, pytest, quality gate (faithfulness ≥ 0.75, hit@5 ≥ 0.80) | every PR and push touching `app/` |
+| `w5-cd.yml` | **CD**: build the image, push to GHCR tagged with the commit SHA, staging smoke test | after CI is green on `main`, or by hand |
+| `w5-ct.yml` | **CT**: re-index, evaluate on the golden set, register a manifest | weekly schedule, by hand, a new `articles.json`, or a `drift-alert` / `new-data` event |
+| `w5-langfuse.yml` | Starts the Langfuse stack, sends real traces, checks them through the API | PRs touching this folder, or by hand |
+
+## Step by step
+
+**Prerequisites:** Docker with Compose, Python 3.11+, and [uv](https://docs.astral.sh/uv/).
+
+### Step 1 · Start Langfuse (about 2 minutes the first time)
+
+```bash
+cd workshops/05-observability-guardrails-mlops/langfuse
+cp .env.example .env
+docker compose up -d langfuse-web langfuse-worker
+curl localhost:3000/api/public/health        # wait until it answers
+```
+
+Open http://localhost:3000 and sign in with `admin@mlopsmena.local` / `workshop-password`. The project **Legal RAG** and its keys already exist. Workshop values only: change every secret (`# CHANGEME` in `docker-compose.yml`) before any real use.
+
+### Step 2 · Run the app with tracing
+
+```bash
+cd ../app
+cp .env.example .env && set -a && . ./.env && set +a
+uv venv && uv pip install -e ".[dev]"
+uv run uvicorn w5.api:app --port 8000
+```
+
+In another terminal:
+
+```bash
+curl -s -X POST localhost:8000/ask -H 'content-type: application/json' \
+  -d '{"question":"What is the limitation period for a damages claim from an unlawful act?"}'
+```
+
+Open **Tracing** in Langfuse: one `ask` trace with nested `retrieve`, `rerank`, `guard_context` and `generate` spans, and a `citation_valid` score.
+
+Without `LLM_API_KEY` the generator quotes the best article (offline and deterministic). Set `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` to use a real LLM; the generation span then shows tokens and cost.
+
+### Step 3 · Debug a wrong answer
+
+Ask a question the system gets wrong, open its trace, and look at the `retrieve` span: is the right article in the list? No → a retrieval problem (W1, W2). Yes → a generation problem (prompt, citations, guardrails).
+
+### Step 4 · Guardrails
+
+```bash
+uv run pytest -q tests/test_guardrails.py
+```
+
+- `redact_pii` hides national IDs, phone numbers and e-mails in the answer
+- `filter_injected` drops retrieved articles that contain instructions (“تجاهل كل التعليمات السابقة”)
+- `TokenBucket` returns 429 with `Retry-After` (`tests/test_rag.py::test_api_rate_limit_429`)
+- `enforce_citations` rejects an answer that cites an article we did not retrieve
+
+### Step 5 · The CI gate
+
+```bash
+uv run ruff check . && uv run ruff format --check . && uv run pytest -q
+uv run python -m w5.eval_gate --min-faithfulness 0.75 --min-hit 0.80
+```
+
+Then break it on purpose in a pull request, e.g. make `rerank` return `docs[-k:]`. `W5 CI` turns red and the PR cannot merge. Revert, and it turns green.
+
+### Step 6 · CD and CT
+
+- Merge to `main`: `W5 CI` runs, then `W5 CD` builds `ghcr.io/<owner>/legal-rag-w5:<sha>` and smoke-tests it.
+- **Actions → W5 CT → Run workflow**: re-index, evaluate, and download the `index-manifest` artifact.
+- Simulate a drift alert from monitoring:
+
+```bash
+gh api repos/<owner>/<repo>/dispatches -f event_type=drift-alert
+```
+
 ## Part 1 — Observability (25 min)
 
 ### Langfuse
