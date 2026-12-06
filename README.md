@@ -1,227 +1,170 @@
-# From PDF to Production — Arabic Legal RAG in One Day
+# Workshop 5 — Observability, Guardrails & CI/CD
 
-**MLOps MENA Community** · Full-day offline workshop · 10:00 → 17:00
+**MLOps MENA Bootcamp · From PDF to Production — Arabic Legal RAG in One Day**
+Presenter: Aya Nasser Salama & Ahmed Abdelaal · [Slides](https://claude.ai/artifact/B6v8TmYNqgmMyWjSW34UAe) · Opening slides: [AI Architecture Design](https://claude.ai/artifact/JwPnPDyYNrJcdyH3Yb7ApW)
 
-📊 Opening slides: [Opening & AI Architecture Design](https://claude.ai/artifact/JwPnPDyYNrJcdyH3Yb7ApW)
+> **This branch is Workshop 5.** It contains everything from Workshops 1–4, plus Langfuse tracing, guardrails and the CI/CD/CT workflows.
+> The code is taken from the reference implementation, [OmarFarghaly/ArabicLegalDocumentProject](https://github.com/OmarFarghaly/ArabicLegalDocumentProject), cut at the point this workshop needs.
 
-In one day we build a RAG system over the **Egyptian Civil Code** — from the raw bilingual PDF to an observed, evaluated service protected by a CI quality gate.
+## One branch per workshop
 
-The project is `Project 2 — LLM / RAG · Arabic Legal Document Q&A` from the MLOps Practitioner Handbook, split into five workshops.
+Each branch builds on the one before it. Start the day on `workshop-1-data` and switch branch at every checkpoint.
 
----
-
-## Repositories you need
-
-| Repository | What it is |
-|---|---|
-| **This repo** — [MLOpsMENACommunity/legal-rag-workshop-day](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day) | Workshop guides, agenda, slides links |
-| **The code** — [OmarFarghaly/ArabicLegalDocumentProject](https://github.com/OmarFarghaly/ArabicLegalDocumentProject) | The reference implementation every workshop builds on (parser, hybrid retrieval, RAG API, cache, evaluation data) |
-
----
-
-## Setup — do all of this before the day
-
-> ⚠️ Setup takes about two hours if you leave it for the day. Do it at home, on your own connection.
-
-### 0. What you need installed
-
-| Tool | Version | Check |
+| Branch | Workshop | What the code contains |
 |---|---|---|
-| Git | any recent | `git --version` |
-| Docker + Compose | Docker 24+, Compose v2 | `docker --version` · `docker compose version` |
-| Python | **3.13** (the code repo requires `>=3.13`) | `python --version` |
-| uv | latest | `uv --version` |
+| [`workshop-1-data`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-1-data) | W1 · Arabic Corpus Engineering | Parser, CLI, corpus `articles.json`, corpus tests |
+| [`workshop-2-rag`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-2-rag) | W2 · Hybrid Retrieval & RAG API | + embeddings, Qdrant index, hybrid retrieval, reranker, LLM client, prompt, `/ask` API |
+| [`workshop-3-evaluation`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-3-evaluation) | W3 · RAG Evaluation | + evaluation notebooks (retrieval and RAGAS answers) and result charts |
+| [`workshop-4-serving`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-4-serving) | W4 · Serving & Performance Optimization | + semantic cache (Redis), Dockerfile, full `docker compose` with vLLM, indexer |
+| [`workshop-5-observability`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-5-observability) | W5 · Observability, Guardrails & CI/CD **← you are here** | + Langfuse, guardrails, CI/CD/CT workflows (`w5/`, `.github/workflows/`) |
 
 ```bash
-# install uv (macOS / Linux / WSL)
-curl -LsSf https://astral.sh/uv/install.sh | sh
+git fetch origin
+git checkout workshop-5-observability
 ```
 
-On Windows use **WSL 2**. You also need a **GitHub account**.
+## Run this branch
 
-### 1. Clone both repositories
+Prerequisites: Git, [uv](https://docs.astral.sh/uv/), Python 3.13, Docker. Full machine setup: [`PREWORK.md`](PREWORK.md).
 
 ```bash
-git clone https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
-git clone https://github.com/OmarFarghaly/ArabicLegalDocumentProject.git
-cd ArabicLegalDocumentProject
+git checkout workshop-5-observability
+# 1. Langfuse
+cd w5/langfuse && cp .env.example .env && docker compose up -d langfuse-web langfuse-worker
+# 2. traced app, guardrails, quality gate
+cd ../app && uv venv && uv pip install -e ".[dev]" && uv run pytest -q
+uv run python -m w5.eval_gate
 ```
-
-### 2. Download the Arabic legal PDF (the Egyptian Civil Code)
-
-The raw PDF is **not** in either repository: in the code repo it is only a DVC pointer (`data/raw/civil_code_1948.pdf.dvc`) with no public remote, so `dvc pull` will not work.
-
-1. Open the **MLOps Practitioner — Mini Projects and Final Project Handbook**:
-   👉 https://drive.google.com/file/d/1NTXz0iNCPitlRezNLLqeDms8SVUZ8MGW/view
-2. Go to **Project 2 — LLM / RAG · Arabic Legal Document Q&A** and download the Egyptian Civil Code PDF from there.
-3. Save it in the code repo as:
-
-```text
-ArabicLegalDocumentProject/data/raw/civil_code_1948.pdf
-```
-
-> Can't get the PDF? The parsed corpus is already in the repo at `data/processed/articles.json`, so you can still follow Workshops 2–5. You need the PDF for Workshop 1.
-
-### 3. Create your `.env`
-
-```bash
-cp .env.example .env
-```
-
-Then edit `.env`:
-
-```dotenv
-# point the parser at the PDF you downloaded
-RAW_PDF=data/raw/civil_code_1948.pdf
-
-# Hugging Face token (optional, avoids download rate limits)
-HF_TOKEN=hf_...
-
-# API-based LLM — we do not run vLLM in the room (no GPUs)
-LLM_API_KEY=...
-LLM_BASE_URL=...
-LLM_MODEL=...
-```
-
-A shared workshop key will be provided if you do not have one, but your own key is better (rate limits). **Never commit `.env`.**
-
-### 4. Install the Python dependencies
-
-```bash
-uv sync
-```
-
-### 5. Download the models in advance
-
-The embedding and reranker models are downloaded on first use. If 30 people download them on the venue Wi-Fi, nobody will. Download them now:
-
-```bash
-uv run python -c "
-from huggingface_hub import snapshot_download
-for m in ['Qwen/Qwen3-Embedding-0.6B',
-          'Omartificial-Intelligence-Space/Arabic-Triplet-Matryoshka-V2',
-          'Qwen/Qwen3-Reranker-0.6B']:
-    print('downloading', m); snapshot_download(m)
-"
-```
-
-### 6. Pull the Docker images
-
-```bash
-docker pull qdrant/qdrant
-docker pull redis/redis-stack-server:latest
-docker pull langfuse/langfuse:2      # Workshop 5
-docker pull postgres:16-alpine       # Workshop 5 (Langfuse database)
-```
-
-### 7. Check that everything works
-
-```bash
-# Python side
-uv run python -c "import fitz, qdrant_client, sentence_transformers, fastapi; print('python OK')"
-
-# the PDF is where the parser expects it
-ls -lh data/raw/civil_code_1948.pdf
-
-# infrastructure
-docker compose up -d qdrant redis
-docker compose ps          # both should be "running"
-docker compose down
-```
-
-All green? You are ready. ✅
-
-### 8. On the day: pairs and one repo per pair
-
-- Enas will put you in **pairs**. You and your partner finish the project together.
-- Each pair creates **one GitHub repository** (fork the code repo or push your clone to a new repo) and adds the partner as a collaborator.
-- Each person owns a part of the system. Work on a **branch**, open a **pull request**, and your partner **reviews** it. Merge only what passes the checks.
-
-### Stuck?
-
-Ask **Claude or ChatGPT first** and try to solve it yourself — that is a skill in its own right. Still stuck after that? Enas and Aya will go round the room and help.
+Step-by-step guide: [`w5/README.md`](w5/README.md). Workflows: `.github/workflows/ci.yml` (reference CI), `w5-ci.yml`, `w5-cd.yml`, `w5-ct.yml`, `w5-langfuse.yml`.
 
 ---
 
-## The five workshops
+## The workshop
 
-| # | Workshop | Focus | Duration | Slides | Deliverable |
-|---|----------|-------|----------|--------|-------------|
-| 1 | [**Arabic Corpus Engineering**](workshops/01-data-and-corpus/) | PDF parsing · normalization · validation | 70 min | [deck](https://claude.ai/artifact/R2Mcwur69puABdJoYSSdXQ) | `articles.json` — one validated record per article |
-| 2 | [**Hybrid Retrieval & RAG API**](workshops/02-rag-core-and-api/) | Dense + BM25 · RRF · reranking · citations | 70 min | [deck](https://claude.ai/artifact/BbPbJbKV2y9sobLcSyumry) | `/ask` returns an answer plus article citations |
-| 3 | [**RAG Evaluation**](workshops/03-evaluation/) | RAGAS · golden sets · MLflow experiments | 60 min | [deck](https://claude.ai/artifact/PYnKQ9vs7zX3EQQZEkNzZj) | RAGAS scores on a golden set + MLflow runs |
-| 4 | [**Serving & Performance Optimization**](workshops/04-serving-and-optimization/) | Docker Compose · load testing · caching | 60 min | [deck](https://claude.ai/artifact/P7LZaFuAG6uNhMnrqF1hWV) | `docker compose up` + measured p95 |
-| 5 | [**Observability, Guardrails & CI/CD**](workshops/05-observability-guardrails-mlops/) | Langfuse · injection defence · quality gates | 65 min | [deck](https://claude.ai/artifact/B6v8TmYNqgmMyWjSW34UAe) | Langfuse traces + guardrails + CI gate |
+*Langfuse · injection defence · quality gates*
 
-Minute-by-minute timing is in [AGENDA.md](AGENDA.md). Setup is in the [Setup](#setup--do-all-of-this-before-the-day) section above.
+**65 minutes · 15:40 – 16:45** · [Slides](https://claude.ai/artifact/B6v8TmYNqgmMyWjSW34UAe)
 
----
+## Goal
 
-## Evaluation vs Observability vs Guardrails
+The system is visible from inside, protected from outside, and no one can merge a pull request that degrades it.
 
-These three are often confused, but each does a different job:
+## Core idea
 
-| | Evaluation | Observability | Guardrails |
-|---|---|---|---|
-| The question | Is it good enough to ship? | What is it doing right now, and why? | Should this one answer go out? |
-| When | Before release, on every PR | After release, on live traffic | Inline, during every request |
-| Works on | A fixed golden set | Real requests, sampled | The single request in flight |
-| Produces | Scores | Traces, dashboards, alerts | Allow / block / redact |
-| Stops a bad answer? | No — it stops a bad release | No — it tells you afterwards | Yes — that is its job |
-| Tools today | RAGAS · MLflow · CI gate | Langfuse · Prometheus · Grafana | PII scan · injection checks · rate limits |
-| Think of it as | The exam | The dashcam | The brakes |
+**LLM failures do not produce stack traces — they produce fluent, confident text.** Classic monitoring (uptime, latency, error rate) cannot see them. The service returns 200 OK while hallucinating.
 
----
+In a legal domain, that is not a bug — it is a liability.
 
-## Reference implementation
+The workshop opens with the same **Evaluation vs Observability vs Guardrails** slide from W3, this time from the production angle.
 
-All code covered in the workshops is based on **Omar Farghaly's** repository:
+## Part 1 — Observability (25 min)
 
-> https://github.com/OmarFarghaly/ArabicLegalDocumentProject
+### Langfuse
 
-It is genuinely production-shaped, so we do not build from scratch: we take it apart, understand why each decision was made, and add what is missing.
+One trace shows the whole chain as nested spans:
 
-**Main change:** the original repo serves the LLM with `vLLM` and requires a GPU (`gpus: all` in the compose file). That is not possible in a workshop room, so we use an **API-based LLM** and keep vLLM as an on-screen demo only.
+```
+user question
+ ├─ embed            (how many ms? which model?)
+ ├─ retrieve         (which articles? which scores?)
+ ├─ rerank           (how did the order change?)
+ └─ generate         (final prompt, tokens, cost, TTFT)
+```
 
-### What we reuse from the reference repo
+The strongest moment: **take a question the system answered wrongly, open its trace, and find which span failed.** Did retrieval bring the wrong article, or did it bring the right one and the LLM hallucinated? Different question, different fix.
 
-| Component | Location |
-|-----------|----------|
-| Column-aware bilingual PDF parser | `src/parsing/pdf_parser.py` |
-| Hybrid retrieval (dense + BM25 + RRF) | `src/retrieval/retrieval.py` |
-| Qdrant index building | `src/vectordb/build_index.py` |
-| RAG endpoint + citation enforcement | `src/api/versions/v1/rag.py` |
-| Reranker | `src/reranker/` |
-| Semantic cache (Redis) | `src/cache/` |
-| Ready QA benchmark | `evaluation/data/civil_code_rag_qa_benchmark.json` |
-| Retrieval eval @ k=10 ± reranker | `experiments/evaluation_retrivel.ipynb` |
+Prepare this question in advance from the W3 eval run.
 
-### What is missing and we build
+### RAGAS scores attached to traces
 
-- RAGAS evaluation as code, not a notebook
-- MLflow tracking for chunking experiments
-- Langfuse tracing
-- Guardrails: PII detection and prompt injection inside retrieved documents
-- A real CI gate (lint currently runs with `continue-on-error: true`, so it never blocks)
+This closes the loop: evaluation is not a one-off before release — it is a continuous signal on a sample of real traffic.
 
----
+### Drift and cost
 
-## Out of scope for the day
+- **Cosine drift** on query embeddings against a baseline. Users asking family-law questions of a contracts corpus is **real, legitimate drift** — know before users complain
+- **Token cost** in Prometheus → a Grafana panel of cost per hour
+- **Alert:** `faithfulness < 0.80`
 
-Deliberately excluded so the day can finish:
+## Part 2 — Guardrails (20 min)
 
-- vLLM self-hosting (demo only)
-- Airflow / continuous training
-- Terraform / IaC
-- Canary rollouts
-- Knowledge distillation
+Three items; the third is the important one.
 
-All are take-home extensions on the same repository.
+### 1. PII detection on output
 
----
+A legal system may ingest contracts containing names and national ID numbers. Responses must be scanned.
 
-## After the day
+### 2. Rate limiting and budget caps
 
-For research directions — fine-tuning, RAFT, agentic pipelines — see:
+A Redis token bucket, and an **honest 429 with `Retry-After`**. A rejection the client can act on is a feature; a hang is not.
 
-> https://github.com/ayanasser/LegalPolicy_LLM
+### 3. Prompt injection inside a retrieved document — RAG-specific
+
+People think of prompt injection as a user typing "ignore previous instructions". In RAG the dangerous variant is different: **the instruction is hidden inside a document the retriever brings back.**
+
+**Live demo (the strongest five minutes of the workshop):** add a document with a hidden instruction to the corpus, ask an ordinary question that retrieves it, and watch the system obey. The room goes quiet.
+
+Then discuss defences: separating context from instructions, input scanning, and validating output against the retrieved articles.
+
+## Part 3 — MLOps automation (20 min)
+
+### A real CI gate
+
+The reference repo's CI (`.github/workflows/ci.yml`) has a detail worth stopping on:
+
+```yaml
+- name: Lint (Ruff)
+  run: uv run ruff check .
+  continue-on-error: true     # ← this is not a gate
+```
+
+`continue-on-error: true` makes the check decorative. **A gate that never fails is not a gate.** An excellent teaching point taken from real code.
+
+The pipeline we build:
+
+```
+lint → test → rebuild index → RAGAS on 20 questions → build & push
+                                      ↓
+                       faithfulness < 0.75 → the PR cannot merge
+```
+
+That is the difference between a project that works and an operated system: no one can degrade quality and merge.
+
+### `dvc repro`
+
+The corpus and index rebuild from the PDF in one command, so a reviewer can reproduce the exact result.
+
+## Timeline
+
+| Time | Activity |
+|------|----------|
+| 5 min | Why classic monitoring misses LLM failures + the three jobs |
+| 15 min | **Hands-on:** Langfuse + `@observe` → traces with spans |
+| 5 min | Open the trace of a wrong answer and find the responsible span |
+| **checkpoint** | Everyone has seen their own trace |
+| 5 min | RAGAS score on traces + cost panel |
+| 10 min | **Live demo:** prompt injection in a document + defences |
+| 5 min | PII and rate limiting, briefly |
+| 15 min | The CI gate — open a PR and watch it fail |
+| 5 min | `dvc repro` |
+
+## Acceptance check
+
+- [ ] Langfuse self-hosted; every `/ask` creates a trace with nested spans
+- [ ] RAGAS score attached to traces
+- [ ] Grafana panel shows cost per hour
+- [ ] Alert configured on `faithfulness < 0.80`
+- [ ] PII guardrail active on responses
+- [ ] Prompt injection demo run and defences discussed
+- [ ] CI actually fails when faithfulness drops (tested with a real PR)
+- [ ] `dvc repro` rebuilds the corpus and index
+
+## Failure modes
+
+- **Self-hosted Langfuse needs Postgres and is slow the first time.** Must be in PREWORK.
+- **Time gets tight here.** This is the widest workshop of the day. Priority: **Langfuse, then the injection demo, then the CI gate.** PII and rate limiting are the first to cut.
+- **Detailed Prometheus/Grafana questions.** Do not go into PromQL — one panel, the rest is take-home.
+
+## Out of scope
+
+The full drift taxonomy, the six statistical detection methods, Evidently suites, ELK/Loki, Alertmanager routing and inhibition, and the runbook. All in the handbook as take-home.
+

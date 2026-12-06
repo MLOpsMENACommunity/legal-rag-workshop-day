@@ -1,0 +1,51 @@
+name: W5 CT
+
+# Continuous Training: re-index the knowledge base and re-evaluate when something changes.
+# Triggers: a schedule, a manual run, a new corpus, or an event sent by monitoring
+# (e.g. a drift alert: POST /repos/{owner}/{repo}/dispatches with event_type "drift-alert").
+on:
+  schedule:
+    - cron: "0 3 * * 1" # every Monday 03:00 UTC
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: Why are we re-training?
+        default: manual
+  repository_dispatch:
+    types: [drift-alert, new-data]
+  push:
+    branches: [main]
+    paths: ["w5/app/data/articles.json"]
+  pull_request:
+    paths: [".github/workflows/w5-ct.yml", "w5/app/w5/ct_pipeline.py"]
+
+defaults:
+  run:
+    working-directory: w5/app
+
+jobs:
+  retrain-evaluate-register:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - run: uv venv && uv pip install -e .
+      - name: Re-index and evaluate on the golden set
+        run: |
+          REASON="${{ github.event.inputs.reason || github.event.action || github.event_name }}"
+          uv run python -m w5.ct_pipeline "$REASON"
+      - name: Register the new index version (artifact)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: index-manifest-${{ github.run_number }}
+          path: w5/app/artifacts/manifest.json
+      - name: Summary
+        if: always()
+        run: |
+          echo "### CT run" >> "$GITHUB_STEP_SUMMARY"
+          echo '```json' >> "$GITHUB_STEP_SUMMARY"
+          cat artifacts/manifest.json >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,39 @@
+name: W5 CI
+
+# Continuous Integration: every pull request and push is linted, tested and quality-gated.
+on:
+  pull_request:
+    paths: ["w5/app/**", ".github/workflows/w5-ci.yml"]
+  push:
+    branches: [main]
+    paths: ["w5/app/**", ".github/workflows/w5-ci.yml"]
+  workflow_dispatch:
+
+defaults:
+  run:
+    working-directory: w5/app
+
+jobs:
+  lint-test-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.13"
+      - name: Install
+        run: uv venv && uv pip install -e ".[dev]"
+      - name: Lint (Ruff) — a real gate, no continue-on-error
+        run: uv run ruff check .
+      - name: Format check (Ruff)
+        run: uv run ruff format --check .
+      - name: Unit and API tests
+        run: uv run pytest -q
+      - name: Quality gate — faithfulness >= 0.75, hit@5 >= 0.80
+        run: uv run python -m w5.eval_gate --min-faithfulness 0.75 --min-hit 0.80 --out eval_report.json
+      - name: Upload evaluation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: w5/app/eval_report.json
