@@ -65,6 +65,9 @@ class Config(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_file=".env",
+        # .env also holds settings for other tools (RAGAS judge, MLflow, vLLM, Langfuse):
+        # ignore the keys this class does not define instead of refusing to start.
+        extra="ignore",
     )
         
 # if __name__ == '__main__':
