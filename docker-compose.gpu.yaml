@@ -1,0 +1,7 @@
+# HW=gpu: the indexer and the backend see the GPU (embeddings and the reranker run on CUDA).
+# Needs the NVIDIA Container Toolkit. Used by `make up HW=gpu` (or HW=auto on a GPU machine).
+services:
+  indexer:
+    gpus: all
+  backend:
+    gpus: all

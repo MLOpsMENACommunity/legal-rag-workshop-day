@@ -1,8 +1,19 @@
+# Workshop 4 · the full stack, CPU and hosted-API base.
+#
+#   docker-compose.yaml        qdrant, redis, indexer, backend. No GPU, no vLLM: runs anywhere.
+#   docker-compose.gpu.yaml    + GPU for the indexer and the backend (HW=gpu)
+#   docker-compose.vllm.yaml   + the vLLM service; the backend generates with it (LLM=local)
+#
+# Use the Makefile (make up / make down): it picks the files from HW and LLM.
+# Models come from your Hugging Face cache (make setup downloads them), mounted read-only.
+
 x-backend-image: &backend-image
   build:
     context: .
     dockerfile: Dockerfile
-  image: arabic-legal-document-backend:local
+    args:
+      TORCH_VARIANT: ${TORCH_VARIANT:-cpu}
+  image: arabic-legal-document-backend:${TORCH_VARIANT:-cpu}
 
 services:
   indexer:
@@ -19,10 +30,13 @@ services:
       QDRANT_HOST: qdrant
       QDRANT_PORT: 6333
       HF_TOKEN: ${HF_TOKEN:-}
+      HF_HUB_OFFLINE: "1"
+      HF_MODULES_CACHE: /tmp/hf_modules
     volumes:
-      - index_state:/var/lib/index-state
-      - model_cache:/root/.cache/huggingface
-      - ./logs:/app/logs
+      # shared with `make index` on the host, so a restored snapshot is not rebuilt here
+      - ./.index-state:/var/lib/index-state
+      - ${HF_CACHE_DIR:-./.hf-cache}:/root/.cache/huggingface:ro
+      - backend_logs:/app/logs
     depends_on:
       qdrant:
         condition: service_healthy
@@ -32,7 +46,6 @@ services:
 
   backend:
     <<: *backend-image
-    gpus: all
     ports:
       - "4000:4000"
     env_file:
@@ -40,18 +53,17 @@ services:
     environment:
       QDRANT_HOST: qdrant
       REDIS_HOST: redis
-      LLM_BASE_URL: http://vllm:8000/v1
       HF_TOKEN: ${HF_TOKEN:-}
+      HF_HUB_OFFLINE: "1"
+      HF_MODULES_CACHE: /tmp/hf_modules
     volumes:
-      - model_cache:/root/.cache/huggingface
-      - ./logs:/app/logs
+      - ${HF_CACHE_DIR:-./.hf-cache}:/root/.cache/huggingface:ro
+      - backend_logs:/app/logs
     depends_on:
       qdrant:
         condition: service_healthy
       indexer:
         condition: service_completed_successfully
-      vllm:
-        condition: service_healthy
       redis:
         condition: service_healthy
     healthcheck:
@@ -60,7 +72,7 @@ services:
         - python
         - -c
         - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health', timeout=10)"
-      interval: 60s
+      interval: 30s
       timeout: 30s
       retries: 20
       start_period: 600s
@@ -90,55 +102,10 @@ services:
     networks:
       - app_network
 
-  vllm:
-    image: vllm/vllm-openai:latest
-    runtime: nvidia
-    gpus: all
-    ipc: host
-    ports:
-      - "8000:8000"
-    volumes:
-      - huggingface_cache:/root/.cache/huggingface
-    environment:
-      HF_TOKEN: ${HF_TOKEN:-}
-    command:
-      - --model
-      - Qwen/Qwen3-2B
-      - --dtype
-      - bfloat16
-      - --gpu-memory-utilization
-      - "0.82"
-      - --max-num-seqs
-      - "8"
-      - --max-num-batched-tokens
-      - "4096"
-      - --max-model-len
-      - "8192"
-      - --enable-prefix-caching
-    healthcheck:
-      test:
-        - CMD
-        - curl
-        - --fail
-        - --silent
-        - --show-error
-        - --max-time
-        - "5"
-        - http://127.0.0.1:8000/health
-      interval: 15s
-      timeout: 10s
-      retries: 20
-      start_period: 300s
-    depends_on:
-      indexer:
-        condition: service_completed_successfully
-    networks:
-      - app_network
-
   redis:
     image: redis/redis-stack-server:latest
-    ports:
-      - "6379:6379"
+    # No host port: only the backend talks to it (use `docker compose exec redis redis-cli`).
+    # 6379 on the host stays free for the Langfuse stack in Workshop 5.
     environment:
       # Do not use `command:` with redis-stack, it disables the modules.
       REDIS_ARGS: "--maxmemory 256mb --maxmemory-policy volatile-lru --appendonly yes"
@@ -154,10 +121,10 @@ services:
       - app_network
 
 volumes:
-  huggingface_cache:
-  model_cache:
+  # container logs stay in a volume (docker compose logs shows them): a ./logs bind mount
+  # left root-owned files that broke the host logger on Linux
+  backend_logs:
   redis_data:
-  index_state:
 
 networks:
   app_network:

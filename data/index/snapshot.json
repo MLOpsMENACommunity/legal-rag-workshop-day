@@ -1,0 +1,7 @@
+{
+  "collection": "legel_document",
+  "articles_sha256": "9d6288395682ca365000fcfac588a8b8c19a0d47f273ec1f1bf38e2fc8a17a30",
+  "points": 1087,
+  "qdrant_version": "1.20.3",
+  "size_bytes": 21464576
+}

@@ -1,74 +1,85 @@
 # Pre-work — do this before the day
 
-> ⚠️ The workshop is 7 hours, and setup takes two of them if it is not done in advance. **Anyone who arrives without this done will not keep up.**
+> ⚠️ Setup takes about two hours if you leave it for the day. Do it at home, on your own connection. **Anyone who arrives without it done will not keep up.**
 
-## 1. Install
+Each workshop has its own branch, and each branch builds on the one before. For every branch the steps are the same:
 
 ```bash
-# Docker + compose
-docker --version          # 24+
-docker compose version    # v2
-
-# Python
-python --version          # 3.11+
-
-# uv
-curl -LsSf https://astral.sh/uv/install.sh | sh
+git checkout <branch>
+make setup      # safe to run again
+make check      # every line must be green
 ```
 
-On Windows: WSL must be version 2.
+## 1. Install (once per machine)
 
-## 2. Pull the images in advance
+| Tool | Check | Install |
+|---|---|---|
+| Git | `git --version` | macOS: `xcode-select --install` · Linux/WSL: `sudo apt install git` |
+| make | `make --version` | macOS: `xcode-select --install` · Linux/WSL: `sudo apt install make` |
+| uv | `uv --version` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 
-The most important step. Do it on your home connection, not the venue's:
+You do **not** need to install Python: `make setup` uses uv to install Python **3.13** for the project. On Windows, work inside **WSL 2** (`wsl --install`, then clone the repo inside the Linux file system, not under `/mnt/c`).
+
+## 2. When `make check` is red
+
+- Every red line ends with `FIX:` and what to run. Fix the first red line, then run `make check` again: later checks often depend on earlier ones.
+- `make doctor` prints your OS, detected hardware and mode, Python, uv, Docker, free disk and which `.env` keys are set (never their values).
+- Still red? Ask Claude or ChatGPT with the red line, then post the red line and the `make doctor` output in the workshop group **before** the day, not on the day.
+
+## 3. Workshop 1 — `workshop-1-data`
 
 ```bash
-docker pull qdrant/qdrant
-docker pull redis/redis-stack-server:latest
-docker pull langfuse/langfuse:2
-docker pull postgres:16-alpine
-```
-
-## 3. Repository and dependencies
-
-```bash
-git clone https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
+git clone -b workshop-1-data https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
 cd legal-rag-workshop-day
-uv sync
+make setup
 ```
 
-## 4. Embedding models
-
-Models download on first use. Download them now:
+The Civil Code PDF is already in the repo (`data/raw/civil_code_1948.pdf`). Then:
 
 ```bash
-uv run python scripts/warm_cache.py
+make check      # uv, Python 3.13, dependencies, PDF md5, articles.json, unit tests
 ```
 
-## 5. LLM API key
+## 4. Workshop 2 — `workshop-2-rag`
 
-You need a key for an LLM provider, set in `.env`:
+From here on you also need **Docker** with **Compose v2** (`docker compose version`). Docker Desktop on macOS and Windows (with the WSL 2 backend), Docker Engine on Linux.
+
+Put your LLM settings in `.env` (any OpenAI-compatible API). A shared workshop key will be provided if you do not have one, but your own key is better (rate limits). **Never commit `.env`.**
 
 ```dotenv
-LLM_API_KEY=...
 LLM_BASE_URL=...
+LLM_API_KEY=...
 LLM_MODEL=...
 ```
 
-A shared workshop key will be provided if you do not have one, but your own key is better (rate limits).
-
-## 6. Check everything works
-
 ```bash
-make check
+git checkout workshop-2-rag
+make setup      # + CPU or GPU torch, the 3 models (~2.5 GB), the Qdrant image
+make up         # Qdrant in Docker, the API on your machine
+make index      # build the index once, at home
+make check      # + Docker, LLM call, models, Qdrant points, /health, POST /ask
 ```
 
-Everything must be **green**. If anything is red, ask in the workshop group **before** the day, not on the day.
+`make setup` prints `HW=cpu` or `HW=gpu` and why. A GPU is used only when `nvidia-smi` works and Docker can use it; force CPU with `make setup HW=cpu`.
 
----
+## 5. Workshop 3 — `workshop-3-evaluation`
 
-## Bring on the day
+```bash
+git checkout workshop-3-evaluation
+make setup      # + RAGAS and MLflow
+make up
+make check      # + make eval-free on 5 questions, MLflow writes a run
+```
 
-- Laptop and charger
-- A GitHub account
-- The Civil Code PDF (in `data/raw/`, DVC-tracked)
+The RAGAS judge uses `JUDGE_BASE_URL`, `JUDGE_API_KEY` and `JUDGE_MODEL` from `.env`, or your `LLM_*` settings when they are empty. `make eval-mock` rehearses the evaluator without any key.
+
+## 6. Workshop 4 — `workshop-4-serving`
+
+```bash
+git checkout workshop-4-serving
+make setup      # + Redis image and the backend image for your hardware
+make up         # the whole stack in Docker; the first start builds the index
+make check      # + image built, Redis, a repeated question hits the semantic cache
+```
+
+On a machine with an NVIDIA GPU usable from Docker, `make up HW=gpu` runs the embeddings and the reranker on it. With enough GPU memory, `make up HW=gpu LLM=local` also serves the LLM locally with vLLM (a large image: pull it at home).
