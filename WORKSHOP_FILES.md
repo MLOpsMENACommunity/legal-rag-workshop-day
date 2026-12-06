@@ -25,3 +25,11 @@ workshop that introduces it, on the lowest branch where it appears, then merge f
 - Run: `main.py` `docker-compose.yaml` `try_prompt.py` `experiments/experiment.ipynb`
 - Code: `src/api/**` `src/embeddings/**` `src/llm/**` `src/prompt_template/**` `src/reranker/**` `src/retrieval/**` `src/vectordb/**`
 - Tests: `tests/unit/test_build_index.py` `tests/unit/test_prompt_template.py` `tests/unit/test_retrieval_normalization.py` `tests/unit/test_vllm_client.py` `tests/unit/test_llm_providers.py` `tests/unit/test_ask_route.py` `tests/unit/test_import_paths.py`
+
+## Workshop 3 — RAG Evaluation
+
+- Tooling: `make/w3.mk` `scripts/checks/w3.py` `scripts/eval_mock.py`
+- Code: `src/evaluation/**`
+- Data and config: `evaluation/**`
+- Notebooks: `experiments/evaluation_rag_response.ipynb` `experiments/evaluation_retrivel.ipynb`
+- Tests: `tests/unit/test_evaluation.py`

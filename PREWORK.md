@@ -61,3 +61,14 @@ make check      # + Docker, LLM call, models, Qdrant points, /health, POST /ask
 ```
 
 `make setup` prints `HW=cpu` or `HW=gpu` and why. A GPU is used only when `nvidia-smi` works and Docker can use it; force CPU with `make setup HW=cpu`.
+
+## 5. Workshop 3 — `workshop-3-evaluation`
+
+```bash
+git checkout workshop-3-evaluation
+make setup      # + RAGAS and MLflow
+make up
+make check      # + make eval-free on 5 questions, MLflow writes a run
+```
+
+The RAGAS judge uses `JUDGE_BASE_URL`, `JUDGE_API_KEY` and `JUDGE_MODEL` from `.env`, or your `LLM_*` settings when they are empty. `make eval-mock` rehearses the evaluator without any key.

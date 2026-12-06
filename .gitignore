@@ -230,3 +230,6 @@ logs
 # Downloaded inputs
 data/raw/*.pdf
 .api.pid
+mlruns/
+mlflow.db
+reports/
