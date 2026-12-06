@@ -103,8 +103,8 @@ services:
 
   redis:
     image: redis/redis-stack-server:latest
-    ports:
-      - "6379:6379"
+    # No host port: only the backend talks to it (use `docker compose exec redis redis-cli`).
+    # 6379 on the host stays free for the Langfuse stack in Workshop 5.
     environment:
       # Do not use `command:` with redis-stack, it disables the modules.
       REDIS_ARGS: "--maxmemory 256mb --maxmemory-policy volatile-lru --appendonly yes"
