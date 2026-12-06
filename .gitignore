@@ -227,8 +227,6 @@ logs
 .envOLD
 *.pem
 *.key
-# Downloaded inputs
-data/raw/*.pdf
 .api.pid
 mlruns/
 mlflow.db
