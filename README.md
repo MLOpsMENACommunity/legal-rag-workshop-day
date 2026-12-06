@@ -10,6 +10,26 @@ The project is `Project 2 — LLM / RAG · Arabic Legal Document Q&A` from the M
 
 ---
 
+## One branch per workshop
+
+The code lives in branches, one per workshop. Each branch builds on the one before it, with the code taken from the reference implementation ([OmarFarghaly/ArabicLegalDocumentProject](https://github.com/OmarFarghaly/ArabicLegalDocumentProject)) and cut at the point that workshop needs. Each branch's README is that workshop's guide.
+
+| Branch | Workshop | What the code contains |
+|---|---|---|
+| [`workshop-1-data`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-1-data) | W1 · Arabic Corpus Engineering | Parser, CLI, corpus `articles.json`, corpus tests |
+| [`workshop-2-rag`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-2-rag) | W2 · Hybrid Retrieval & RAG API | + embeddings, Qdrant index, hybrid retrieval, reranker, LLM client, prompt, `/ask` API |
+| [`workshop-3-evaluation`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-3-evaluation) | W3 · RAG Evaluation | + evaluation notebooks and result charts |
+| [`workshop-4-serving`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-4-serving) | W4 · Serving & Performance | + semantic cache (Redis), Dockerfile, full `docker compose` with vLLM |
+| [`workshop-5-observability`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-5-observability) | W5 · Observability, Guardrails & CI/CD | + Langfuse, guardrails, CI/CD/CT workflows |
+
+```bash
+git clone -b workshop-1-data https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
+cd legal-rag-workshop-day
+git checkout workshop-2-rag   # at each checkpoint, move to the next branch
+```
+
+---
+
 ## Repositories you need
 
 | Repository | What it is |
