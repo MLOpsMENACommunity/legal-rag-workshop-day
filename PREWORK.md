@@ -34,7 +34,7 @@ cd legal-rag-workshop-day
 make setup
 ```
 
-Get the Civil Code PDF: open the [MLOps Practitioner handbook](https://drive.google.com/file/d/1NTXz0iNCPitlRezNLLqeDms8SVUZ8MGW/view), go to **Project 2 — LLM / RAG · Arabic Legal Document Q&A**, download the PDF and save it as `data/raw/civil_code_1948.pdf` (or `make pdf PDF_URL=<direct link>`). Then:
+The Civil Code PDF is already in the repo (`data/raw/civil_code_1948.pdf`). Then:
 
 ```bash
 make check      # uv, Python 3.13, dependencies, PDF md5, articles.json, unit tests
