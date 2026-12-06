@@ -1,0 +1,22 @@
+name: CI
+
+# Every workshop branch: ruff (blocking), unit tests, the cumulative-scope check,
+# plus whatever the branch's make/wN.mk adds to `make ci`. No GPU, no LLM key.
+on:
+  pull_request:
+  push:
+    branches: ["workshop-*", "fix/workshop-*"]
+  workflow_dispatch:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: make ci (setup, lint, test, scope, branch extras)
+        run: make ci

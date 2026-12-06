@@ -1,18 +1,21 @@
+import time
+from contextlib import asynccontextmanager
+from datetime import datetime, timezone
+from uuid import uuid4
+
+import torch
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-import torch
-from contextlib import asynccontextmanager
 from sentence_transformers import CrossEncoder
-from src.embeddings import EmbeddingModel
-from src.config import Config
-from src.retrieval import Retrieval
-from src.reranker import Reranker
+
 from src.api.versions.v1 import rag
+from src.config import Config
+from src.embeddings import EmbeddingModel
 from src.llm.factory import get_llm
 from src.logger import Logger
-from uuid import uuid4
-import time
-from datetime import datetime, timezone
+from src.reranker import Reranker
+from src.retrieval import Retrieval
+
 logger = Logger().logger
 
 
@@ -47,10 +50,13 @@ async def lifespan(app:FastAPI):
     else :
         logger.info("CUDA is not available. Initializing CrossEncoder on CPU.")
         logger.info(f"Loading reranker model: {config.RERANKER_MODEL}")
+        # float32 on CPU: CPUs have no fast float16 kernels, and float16 made one
+        # rerank of 30 articles take about 2 minutes on a laptop-class CPU.
         cross_encoder = CrossEncoder(model_name_or_path=config.RERANKER_MODEL,
                                           trust_remote_code=True,
                                           token=hf_token,
-                                          model_kwargs={"dtype": torch.float16}).eval()
+                                          device="cpu",
+                                          model_kwargs={"dtype": torch.float32}).eval()
         logger.info("CrossEncoder loaded successfully on CPU.")
     logger.info("Initializing Reranker instance.")    
     app.state.reranker = Reranker(reranker_model=cross_encoder)
@@ -144,3 +150,4 @@ app.add_middleware(
     allow_headers=["*"],    
 )
 app.include_router(rag.rag_router)
+app.include_router(rag.ask_router)
