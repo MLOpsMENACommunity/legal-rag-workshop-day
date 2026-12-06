@@ -36,7 +36,7 @@ services:
       # shared with `make index` on the host, so a restored snapshot is not rebuilt here
       - ./.index-state:/var/lib/index-state
       - ${HF_CACHE_DIR:-./.hf-cache}:/root/.cache/huggingface:ro
-      - ./logs:/app/logs
+      - backend_logs:/app/logs
     depends_on:
       qdrant:
         condition: service_healthy
@@ -58,7 +58,7 @@ services:
       HF_MODULES_CACHE: /tmp/hf_modules
     volumes:
       - ${HF_CACHE_DIR:-./.hf-cache}:/root/.cache/huggingface:ro
-      - ./logs:/app/logs
+      - backend_logs:/app/logs
     depends_on:
       qdrant:
         condition: service_healthy
@@ -121,6 +121,9 @@ services:
       - app_network
 
 volumes:
+  # container logs stay in a volume (docker compose logs shows them): a ./logs bind mount
+  # left root-owned files that broke the host logger on Linux
+  backend_logs:
   redis_data:
 
 networks:
