@@ -72,3 +72,14 @@ make check      # + make eval-free on 5 questions, MLflow writes a run
 ```
 
 The RAGAS judge uses `JUDGE_BASE_URL`, `JUDGE_API_KEY` and `JUDGE_MODEL` from `.env`, or your `LLM_*` settings when they are empty. `make eval-mock` rehearses the evaluator without any key.
+
+## 6. Workshop 4 — `workshop-4-serving`
+
+```bash
+git checkout workshop-4-serving
+make setup      # + Redis image and the backend image for your hardware
+make up         # the whole stack in Docker; the first start builds the index
+make check      # + image built, Redis, a repeated question hits the semantic cache
+```
+
+On a machine with an NVIDIA GPU usable from Docker, `make up HW=gpu` runs the embeddings and the reranker on it. With enough GPU memory, `make up HW=gpu LLM=local` also serves the LLM locally with vLLM (a large image: pull it at home).

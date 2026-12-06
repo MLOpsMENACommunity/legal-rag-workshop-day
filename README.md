@@ -3,7 +3,7 @@
 **MLOps MENA Bootcamp · From PDF to Production — Arabic Legal RAG in One Day**
 Presenter: Hossam Mohsen · [Slides](https://claude.ai/artifact/P7LZaFuAG6uNhMnrqF1hWV) · Opening slides: [AI Architecture Design](https://claude.ai/artifact/JwPnPDyYNrJcdyH3Yb7ApW)
 
-> **This branch is Workshop 4.** It contains everything from Workshops 1–3, plus serving: the Redis semantic cache, the Dockerfile and the full `docker compose` stack with vLLM.
+> **This branch is Workshop 4.** It contains everything from Workshops 1–3, plus serving: the Redis semantic cache, the Dockerfile and the `docker compose` stack (CPU base, GPU override, optional vLLM).
 > The code is taken from the reference implementation, [OmarFarghaly/ArabicLegalDocumentProject](https://github.com/OmarFarghaly/ArabicLegalDocumentProject), cut at the point this workshop needs.
 
 ## One branch per workshop
@@ -15,7 +15,7 @@ Each branch builds on the one before it. Start the day on `workshop-1-data` and 
 | [`workshop-1-data`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-1-data) | W1 · Arabic Corpus Engineering | Parser, CLI, corpus `articles.json`, corpus tests |
 | [`workshop-2-rag`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-2-rag) | W2 · Hybrid Retrieval & RAG API | + embeddings, Qdrant index, hybrid retrieval, reranker, LLM client, prompt, `/ask` API |
 | [`workshop-3-evaluation`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-3-evaluation) | W3 · RAG Evaluation | + evaluation notebooks (retrieval and RAGAS answers) and result charts |
-| [`workshop-4-serving`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-4-serving) | W4 · Serving & Performance Optimization **← you are here** | + semantic cache (Redis), Dockerfile, full `docker compose` with vLLM, indexer |
+| [`workshop-4-serving`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-4-serving) | W4 · Serving & Performance Optimization **← you are here** | + semantic cache (Redis), Dockerfile, `docker compose` stack (CPU base, GPU and vLLM overrides), indexer |
 | [`workshop-5-observability`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-5-observability) | W5 · Observability, Guardrails & CI/CD | + Langfuse, guardrails, CI/CD/CT workflows (`w5/`, `.github/workflows/`) |
 
 ```bash
@@ -25,16 +25,40 @@ git checkout workshop-4-serving
 
 ## Run this branch
 
-Prerequisites: Git, [uv](https://docs.astral.sh/uv/), Python 3.13, Docker. Full machine setup: [`PREWORK.md`](PREWORK.md).
+You need **Git**, **make**, **[uv](https://docs.astral.sh/uv/)** and **Docker (Compose v2)**. uv installs Python 3.13 for you, so you do not need a system Python. Linux and macOS work as they are; on Windows use **WSL 2**. First time on this machine? Follow [`PREWORK.md`](PREWORK.md).
 
 ```bash
-git checkout workshop-4-serving
-cp .env.example .env            # HF_TOKEN optional
-docker compose up --build -d    # qdrant, indexer, redis, vllm (GPU), backend
-docker compose logs -f indexer backend
-# http://localhost:4000/docs
+git fetch origin && git checkout workshop-4-serving
+make setup      # Python 3.13, dependencies, .env, models, Docker images (safe to run again)
+# edit .env: LLM_BASE_URL, LLM_API_KEY, LLM_MODEL for any OpenAI-compatible API
+make up         # start the stack for this branch
+make index      # build the Qdrant index (pre-work: do it once at home)
+make check      # every line green = ready
 ```
-Full serving notes from the reference repo: [`SERVING.md`](SERVING.md). No GPU? Run `qdrant` and `redis` only and point `LLM_BASE_URL` at an API.
+
+| Command | What it does |
+|---|---|
+| `make up` / `make down` | start / stop the full stack in Docker: Qdrant, Redis, indexer, backend (+ vLLM with `LLM=local`) |
+| `make index` | rebuild the index (the indexer skips it when `articles.json` did not change) |
+| `make ask Q="ما هو سن الرشد؟"` | ask the backend one question (`POST /ask`) |
+| `make cache-demo` | ask the same question twice: the second answer comes from the semantic cache |
+| `make load` | a small concurrent load test against `/ask` |
+| `make eval-free` / `make eval` / `make gate` / `make mlflow` | the Workshop 3 evaluation, against this stack |
+| `make test` | unit tests |
+| `make help` | everything this branch can do |
+
+**GPU or CPU.** `HW=auto` (the default) uses the GPU only when `nvidia-smi` works **and** Docker can use the GPU; otherwise CPU. Every `make setup` / `make up` prints the decision and the reason. Force it with `HW=cpu` or `HW=gpu`:
+
+```bash
+make setup HW=cpu        # small CPU torch wheels, even on a GPU machine
+make up HW=gpu           # embeddings and reranker on the GPU
+```
+
+**Where the answer is generated.** `LLM=api` (the default) calls the OpenAI-compatible API in `.env`, GPU or not. `LLM=local` runs vLLM on your GPU and points the backend at it: `make up HW=gpu LLM=local` (needs a GPU with enough memory for the model; you get a warning if it is too small).
+
+**`make check` is red?** Each red line ends with `FIX:` and the command that fixes it. Fix from the top, then run `make check` again. `make doctor` prints your OS, hardware and mode, Python, uv, Docker, disk and which `.env` keys are set (never their values): paste it in the workshop group if you are still stuck.
+
+The API answers on `POST /ask` (and on the original path `POST /api/v1/rag/answer`) with `{"question": "..."}`. You do not need to clone the reference repo: its code is already in this branch.
 
 ---
 

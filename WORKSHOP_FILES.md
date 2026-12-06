@@ -33,3 +33,10 @@ workshop that introduces it, on the lowest branch where it appears, then merge f
 - Data and config: `evaluation/**`
 - Notebooks: `experiments/evaluation_rag_response.ipynb` `experiments/evaluation_retrivel.ipynb`
 - Tests: `tests/unit/test_evaluation.py`
+
+## Workshop 4 — Serving & Performance Optimization
+
+- Tooling: `make/w4.mk` `scripts/checks/w4.py` `scripts/wait_backend.sh` `scripts/load_test.py`
+- Containers: `Dockerfile` `.dockerignore` `docker-compose.gpu.yaml` `docker-compose.vllm.yaml` `docker/**` `SERVING.md`
+- Code: `src/cache/**`
+- Tests: `tests/unit/test_health.py` `tests/unit/test_index_if_changed.py`
