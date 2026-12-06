@@ -40,10 +40,23 @@ jobs:
           echo "INDEX_SECONDS=$(( $(date +%s) - start ))" | tee -a "$GITHUB_ENV"
       - name: make check
         run: make check HW=cpu
+      - name: Snapshot the index, then time a restore from it
+        run: |
+          uv run --no-sync python scripts/index.py --snapshot
+          curl -s -X DELETE "localhost:6333/collections/$(grep '^COLLECTION_NAME' .env | cut -d= -f2 | tr -d ' "')" >/dev/null
+          rm -rf .index-state
+          start=$(date +%s)
+          make index HW=cpu
+          echo "RESTORE_SECONDS=$(( $(date +%s) - start ))" | tee -a "$GITHUB_ENV"
+          ls -la data/index && cat data/index/snapshot.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qdrant-index-snapshot
+          path: data/index/
       - name: Disk use and timings
         if: always()
         run: |
-          echo "setup: ${SETUP_SECONDS:-?}s  index: ${INDEX_SECONDS:-?}s"
+          echo "setup: ${SETUP_SECONDS:-?}s  index build: ${INDEX_SECONDS:-?}s  index restore: ${RESTORE_SECONDS:-?}s"
           du -sh .venv ~/.cache/huggingface ~/.cache/uv 2>/dev/null || true
           docker system df || true
           make doctor HW=cpu || true

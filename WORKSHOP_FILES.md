@@ -20,9 +20,9 @@ workshop that introduces it, on the lowest branch where it appears, then merge f
 
 ## Workshop 2 — Hybrid Retrieval & RAG API
 
-- Tooling: `make/w2.mk` `scripts/api.sh` `scripts/ask.py` `scripts/warm_cache.py` `scripts/checks/w2.py`
+- Tooling: `make/w2.mk` `scripts/index.py` `scripts/api.sh` `scripts/ask.py` `scripts/warm_cache.py` `scripts/checks/w2.py`
 - CI: `.github/workflows/e2e.yml` `.github/workflows/lock.yml` `.github/ci/fake_llm.py`
-- Run: `main.py` `docker-compose.yaml` `try_prompt.py` `experiments/experiment.ipynb`
+- Run: `main.py` `docker-compose.yaml` `data/index/**` `try_prompt.py` `experiments/experiment.ipynb`
 - Code: `src/api/**` `src/embeddings/**` `src/llm/**` `src/prompt_template/**` `src/reranker/**` `src/retrieval/**` `src/vectordb/**`
 - Tests: `tests/unit/test_build_index.py` `tests/unit/test_prompt_template.py` `tests/unit/test_retrieval_normalization.py` `tests/unit/test_vllm_client.py` `tests/unit/test_llm_providers.py` `tests/unit/test_ask_route.py` `tests/unit/test_import_paths.py`
 
