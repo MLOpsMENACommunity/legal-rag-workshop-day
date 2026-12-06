@@ -1,5 +1,6 @@
 from src.schemas import ChatMessage
 
+
 class QueryRewriter:
 
     def rewrite(

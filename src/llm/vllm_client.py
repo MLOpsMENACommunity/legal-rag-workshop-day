@@ -44,6 +44,8 @@ def _generation_options(config: Config, request: LLMRequest) -> dict:
 
 
 class VLLMClient(BaseLLM):
+    provider = "vllm"
+
     def __init__(self, config: Config):
         self.config = config
         try:
@@ -55,6 +57,9 @@ class VLLMClient(BaseLLM):
         except Exception as e:
             logger.error(f"Error initializing VLLM client: {e}")
             raise
+
+    def generation_options(self, request: LLMRequest) -> dict:
+        return _generation_options(self.config, request)
 
     async def generate(self, request: LLMRequest) -> LLMResponse:
         start_time = time.perf_counter()
@@ -95,7 +100,7 @@ class VLLMClient(BaseLLM):
             "content": user_content,
         })
 
-        generation_options = _generation_options(self.config, request)
+        generation_options = self.generation_options(request)
         logger.info(
             "Sending request to VLLM with generation options: "
             f"{generation_options}"
@@ -126,7 +131,7 @@ class VLLMClient(BaseLLM):
         return LLMResponse(
             answer=answer,
             sources=request.context_documents,
-            provider="vllm",
+            provider=self.provider,
             model=self.config.LLM_MODEL_NAME,
             latency_ms=latency_ms,
             usage=usage,
@@ -167,7 +172,7 @@ class VLLMClient(BaseLLM):
 
         user_content += f"Current question:\n{request.query}"
 
-        generation_options = _generation_options(self.config, request)
+        generation_options = self.generation_options(request)
         logger.info(
             "Sending streaming request to VLLM with generation options: "
             f"{generation_options}"
