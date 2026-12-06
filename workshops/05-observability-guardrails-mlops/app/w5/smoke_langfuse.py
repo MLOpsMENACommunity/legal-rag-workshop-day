@@ -30,14 +30,23 @@ def main() -> int:
     host = os.environ.get("LANGFUSE_HOST", "http://localhost:3000").rstrip("/")
     keys = f"{os.environ['LANGFUSE_PUBLIC_KEY']}:{os.environ['LANGFUSE_SECRET_KEY']}"
     auth = base64.b64encode(keys.encode())
+    flt = json.dumps([{"type": "string", "column": "traceName", "operator": "=", "value": "ask"}])
+    qs = urllib.parse.urlencode({"filter": flt, "fields": "core,basic,trace_context", "limit": 50})
     for _ in range(30):
         req = urllib.request.Request(
-            f"{host}/api/public/traces?name=ask&limit=5", headers={"Authorization": f"Basic {auth.decode()}"}
+            f"{host}/api/public/v2/observations?{qs}", headers={"Authorization": f"Basic {auth.decode()}"}
         )
-        data = json.loads(urllib.request.urlopen(req, timeout=10).read())
-        if data.get("data"):
-            t = data["data"][0]
-            print(f"Langfuse has {len(data['data'])} 'ask' trace(s); latest id {t['id']}")
+        try:
+            data = json.loads(urllib.request.urlopen(req, timeout=10).read())
+        except urllib.error.HTTPError as e:
+            print(f"HTTP {e.code}: {e.read()[:300]!r}; retrying")
+            time.sleep(5)
+            continue
+        rows = data.get("data", [])
+        if rows:
+            traces = {r.get("traceId") for r in rows}
+            names = sorted({str(r.get("name")) for r in rows})
+            print(f"Langfuse has {len(traces)} 'ask' trace(s) with observations: {names}")
             return 0
         time.sleep(5)
     print("No traces arrived in Langfuse")
