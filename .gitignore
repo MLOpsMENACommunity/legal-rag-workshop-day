@@ -236,3 +236,4 @@ reports/
 .hf-cache/
 w5/app/eval_report.json
 w5/app/artifacts/
+.index-state/

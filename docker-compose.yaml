@@ -33,7 +33,8 @@ services:
       HF_HUB_OFFLINE: "1"
       HF_MODULES_CACHE: /tmp/hf_modules
     volumes:
-      - index_state:/var/lib/index-state
+      # shared with `make index` on the host, so a restored snapshot is not rebuilt here
+      - ./.index-state:/var/lib/index-state
       - ${HF_CACHE_DIR:-./.hf-cache}:/root/.cache/huggingface:ro
       - ./logs:/app/logs
     depends_on:
@@ -121,7 +122,6 @@ services:
 
 volumes:
   redis_data:
-  index_state:
 
 networks:
   app_network:

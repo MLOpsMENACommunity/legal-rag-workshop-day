@@ -13,7 +13,6 @@ COMPOSE_FILES = -f docker-compose.yaml \
 UP_SERVICES =
 API_START = bash scripts/wait_backend.sh "$(COMPOSE)"
 API_STOP = true
-INDEX_CMD = $(COMPOSE) run --rm indexer
 VLLM_AVAILABLE := 1
 
 # The Docker build uses the same torch variant as the local environment.
@@ -44,12 +43,18 @@ HELP_load := concurrent load test on /ask: make load N=40 C=8
 N ?= 40
 C ?= 8
 
-.PHONY: build cache-demo load vram-check chk-build chk-redis chk-cache
+.PHONY: build cache-demo load vram-check index-first chk-build chk-redis chk-cache
 
 build: hw-banner
 	$(COMPOSE) build backend
 
-up: vram-check
+# Before the stack starts: Qdrant first, then `make index` on the host restores the snapshot
+# (seconds) and records it in .index-state, so the indexer container has nothing to rebuild.
+up: vram-check index-first
+
+index-first:
+	$(COMPOSE) up -d --wait qdrant
+	@$(INDEX_CMD)
 
 vram-check:
 ifeq ($(LLM),local)

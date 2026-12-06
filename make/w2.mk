@@ -21,7 +21,7 @@ COMPOSE = docker compose $(COMPOSE_FILES)
 UP_SERVICES = qdrant
 API_START = bash scripts/api.sh start
 API_STOP = bash scripts/api.sh stop
-INDEX_CMD = $(RUN) python -m src.vectordb.build_index
+INDEX_CMD = $(RUN) python scripts/index.py $(if $(FORCE),--force)
 # Set by Workshop 4, which brings vLLM.
 VLLM_AVAILABLE :=
 
@@ -31,13 +31,13 @@ HELP += up down index api ask models images
 
 HELP_up := start Qdrant and the API (in the background, log in logs/api.log)
 HELP_down := stop everything make up started
-HELP_index := build the Qdrant index from data/processed/articles.json
+HELP_index := restore the index snapshot, or build it from articles.json (FORCE=1 always rebuilds)
 HELP_api := run the API in the foreground on port $(API_PORT)
 HELP_ask := ask one question: make ask Q="ما هو سن الرشد؟"
 HELP_models := download the embedding and reranker models (setup does it)
 HELP_images := pull the Docker images (setup does it)
 
-.PHONY: up down index api ask models images llm-mode \
+.PHONY: snapshot up down index api ask models images llm-mode \
 	chk-docker chk-image chk-env chk-llm chk-models chk-qdrant chk-health chk-ask
 
 llm-mode:
@@ -57,7 +57,11 @@ down:
 	$(COMPOSE) down --remove-orphans
 
 index:
-	@start=$$(date +%s); $(INDEX_CMD) && echo "index built in $$(( $$(date +%s) - start ))s"
+	@start=$$(date +%s); $(INDEX_CMD) && echo "make index took $$(( $$(date +%s) - start ))s"
+
+# Maintainers: rebuild the index and save data/index/ (commit it when articles.json changes).
+snapshot:
+	$(RUN) python scripts/index.py --force --snapshot
 
 api:
 	$(RUN) uvicorn main:app --host 127.0.0.1 --port $(API_PORT)
