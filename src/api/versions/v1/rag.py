@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Request
+from fastapi.concurrency import run_in_threadpool
 from langdetect import detect
 
 from src.config import Config
@@ -68,7 +69,10 @@ async def answer(input_question: InputRequest, request: Request):
 
     payloads = get_payload_from_points(points)
 
-    reanked_payloads = reranker.rerank(
+    # The cross-encoder is synchronous and slow on CPU: run it in a worker thread so
+    # one rerank does not block the event loop (and every other request) meanwhile.
+    reanked_payloads = await run_in_threadpool(
+        reranker.rerank,
         query=input_question.question,
         payloads=payloads,
         lang=lang,
