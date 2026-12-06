@@ -1,0 +1,8 @@
+# Workshop 2-3: only the vector database. The full stack arrives in Workshop 4.
+services:
+  qdrant:
+    image: qdrant/qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - ./qdrant_storage:/qdrant/storage
