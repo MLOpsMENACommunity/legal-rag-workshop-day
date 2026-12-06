@@ -220,3 +220,10 @@ __marimo__/
 .streamlit/secrets.toml
 qdrant_storage
 logs
+
+# Secrets: only the template is committed
+.env.*
+!.env.example
+.envOLD
+*.pem
+*.key

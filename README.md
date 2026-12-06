@@ -25,19 +25,31 @@ git checkout workshop-1-data
 
 ## Run this branch
 
-Prerequisites: Git, [uv](https://docs.astral.sh/uv/), Python 3.13. Full machine setup: [`PREWORK.md`](PREWORK.md).
+You need **Git**, **make** and **[uv](https://docs.astral.sh/uv/)**. uv installs Python 3.13 for you, so you do not need a system Python. Linux and macOS work as they are; on Windows use **WSL 2**.
 
 ```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh     # once per machine
 git clone -b workshop-1-data https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
 cd legal-rag-workshop-day
-cp .env.example .env
-uv sync
-# put the Civil Code PDF at data/raw/civil_code_1948.pdf (handbook Drive link, Project 2)
-uv run python -m src.cli.count_pdf_articles   # how many articles does the PDF contain?
-uv run python -m src.cli.extract              # PDF -> data/processed/articles.json
-uv run python -m src.cli.validate_json        # schema + checks
-uv run pytest -q
+make setup      # Python 3.13, dependencies, .env (safe to run again)
+make check      # every line green = ready
 ```
+
+The Egyptian Civil Code PDF is in the repo: [`data/raw/civil_code_1948.pdf`](data/raw/civil_code_1948.pdf) (Law 131 of 1948, bilingual Arabic/English). `make check` verifies its md5, and `make extract-verify` checks that the parser turns it into exactly the committed `articles.json`.
+
+During the workshop:
+
+| Command | What it does |
+|---|---|
+| `make count` | count the articles in the PDF |
+| `make extract` | PDF → `data/processed/articles.json` |
+| `make validate` | schema check + null/empty field report |
+| `make test` | unit tests |
+| `make help` | everything this branch can do |
+
+**`make check` is red?** Each red line ends with `FIX:` and the command that fixes it. Fix from the top, then run `make check` again. `make doctor` prints your OS, Python, uv, Docker, disk and which `.env` keys are set (never their values): paste it in the workshop group if you are still stuck.
+
+You do not need to clone the reference repo: its code is already in this branch.
 
 ---
 
