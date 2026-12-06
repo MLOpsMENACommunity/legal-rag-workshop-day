@@ -1,227 +1,134 @@
-# From PDF to Production — Arabic Legal RAG in One Day
+# Workshop 4 — Serving & Performance Optimization
 
-**MLOps MENA Community** · Full-day offline workshop · 10:00 → 17:00
+**MLOps MENA Bootcamp · From PDF to Production — Arabic Legal RAG in One Day**
+Presenter: Hossam Mohsen · [Slides](https://claude.ai/artifact/P7LZaFuAG6uNhMnrqF1hWV) · Opening slides: [AI Architecture Design](https://claude.ai/artifact/JwPnPDyYNrJcdyH3Yb7ApW)
 
-📊 Opening slides: [Opening & AI Architecture Design](https://claude.ai/artifact/JwPnPDyYNrJcdyH3Yb7ApW)
+> **This branch is Workshop 4.** It contains everything from Workshops 1–3, plus serving: the Redis semantic cache, the Dockerfile and the full `docker compose` stack with vLLM.
+> The code is taken from the reference implementation, [OmarFarghaly/ArabicLegalDocumentProject](https://github.com/OmarFarghaly/ArabicLegalDocumentProject), cut at the point this workshop needs.
 
-In one day we build a RAG system over the **Egyptian Civil Code** — from the raw bilingual PDF to an observed, evaluated service protected by a CI quality gate.
+## One branch per workshop
 
-The project is `Project 2 — LLM / RAG · Arabic Legal Document Q&A` from the MLOps Practitioner Handbook, split into five workshops.
+Each branch builds on the one before it. Start the day on `workshop-1-data` and switch branch at every checkpoint.
 
----
-
-## Repositories you need
-
-| Repository | What it is |
-|---|---|
-| **This repo** — [MLOpsMENACommunity/legal-rag-workshop-day](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day) | Workshop guides, agenda, slides links |
-| **The code** — [OmarFarghaly/ArabicLegalDocumentProject](https://github.com/OmarFarghaly/ArabicLegalDocumentProject) | The reference implementation every workshop builds on (parser, hybrid retrieval, RAG API, cache, evaluation data) |
-
----
-
-## Setup — do all of this before the day
-
-> ⚠️ Setup takes about two hours if you leave it for the day. Do it at home, on your own connection.
-
-### 0. What you need installed
-
-| Tool | Version | Check |
+| Branch | Workshop | What the code contains |
 |---|---|---|
-| Git | any recent | `git --version` |
-| Docker + Compose | Docker 24+, Compose v2 | `docker --version` · `docker compose version` |
-| Python | **3.13** (the code repo requires `>=3.13`) | `python --version` |
-| uv | latest | `uv --version` |
+| [`workshop-1-data`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-1-data) | W1 · Arabic Corpus Engineering | Parser, CLI, corpus `articles.json`, corpus tests |
+| [`workshop-2-rag`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-2-rag) | W2 · Hybrid Retrieval & RAG API | + embeddings, Qdrant index, hybrid retrieval, reranker, LLM client, prompt, `/ask` API |
+| [`workshop-3-evaluation`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-3-evaluation) | W3 · RAG Evaluation | + evaluation notebooks (retrieval and RAGAS answers) and result charts |
+| [`workshop-4-serving`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-4-serving) | W4 · Serving & Performance Optimization **← you are here** | + semantic cache (Redis), Dockerfile, full `docker compose` with vLLM, indexer |
+| [`workshop-5-observability`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-5-observability) | W5 · Observability, Guardrails & CI/CD | + Langfuse, guardrails, CI/CD/CT workflows (`w5/`, `.github/workflows/`) |
 
 ```bash
-# install uv (macOS / Linux / WSL)
-curl -LsSf https://astral.sh/uv/install.sh | sh
+git fetch origin
+git checkout workshop-4-serving
 ```
 
-On Windows use **WSL 2**. You also need a **GitHub account**.
+## Run this branch
 
-### 1. Clone both repositories
+Prerequisites: Git, [uv](https://docs.astral.sh/uv/), Python 3.13, Docker. Full machine setup: [`PREWORK.md`](PREWORK.md).
 
 ```bash
-git clone https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
-git clone https://github.com/OmarFarghaly/ArabicLegalDocumentProject.git
-cd ArabicLegalDocumentProject
+git checkout workshop-4-serving
+cp .env.example .env            # HF_TOKEN optional
+docker compose up --build -d    # qdrant, indexer, redis, vllm (GPU), backend
+docker compose logs -f indexer backend
+# http://localhost:4000/docs
 ```
-
-### 2. Download the Arabic legal PDF (the Egyptian Civil Code)
-
-The raw PDF is **not** in either repository: in the code repo it is only a DVC pointer (`data/raw/civil_code_1948.pdf.dvc`) with no public remote, so `dvc pull` will not work.
-
-1. Open the **MLOps Practitioner — Mini Projects and Final Project Handbook**:
-   👉 https://drive.google.com/file/d/1NTXz0iNCPitlRezNLLqeDms8SVUZ8MGW/view
-2. Go to **Project 2 — LLM / RAG · Arabic Legal Document Q&A** and download the Egyptian Civil Code PDF from there.
-3. Save it in the code repo as:
-
-```text
-ArabicLegalDocumentProject/data/raw/civil_code_1948.pdf
-```
-
-> Can't get the PDF? The parsed corpus is already in the repo at `data/processed/articles.json`, so you can still follow Workshops 2–5. You need the PDF for Workshop 1.
-
-### 3. Create your `.env`
-
-```bash
-cp .env.example .env
-```
-
-Then edit `.env`:
-
-```dotenv
-# point the parser at the PDF you downloaded
-RAW_PDF=data/raw/civil_code_1948.pdf
-
-# Hugging Face token (optional, avoids download rate limits)
-HF_TOKEN=hf_...
-
-# API-based LLM — we do not run vLLM in the room (no GPUs)
-LLM_API_KEY=...
-LLM_BASE_URL=...
-LLM_MODEL=...
-```
-
-A shared workshop key will be provided if you do not have one, but your own key is better (rate limits). **Never commit `.env`.**
-
-### 4. Install the Python dependencies
-
-```bash
-uv sync
-```
-
-### 5. Download the models in advance
-
-The embedding and reranker models are downloaded on first use. If 30 people download them on the venue Wi-Fi, nobody will. Download them now:
-
-```bash
-uv run python -c "
-from huggingface_hub import snapshot_download
-for m in ['Qwen/Qwen3-Embedding-0.6B',
-          'Omartificial-Intelligence-Space/Arabic-Triplet-Matryoshka-V2',
-          'Qwen/Qwen3-Reranker-0.6B']:
-    print('downloading', m); snapshot_download(m)
-"
-```
-
-### 6. Pull the Docker images
-
-```bash
-docker pull qdrant/qdrant
-docker pull redis/redis-stack-server:latest
-docker pull langfuse/langfuse:2      # Workshop 5
-docker pull postgres:16-alpine       # Workshop 5 (Langfuse database)
-```
-
-### 7. Check that everything works
-
-```bash
-# Python side
-uv run python -c "import fitz, qdrant_client, sentence_transformers, fastapi; print('python OK')"
-
-# the PDF is where the parser expects it
-ls -lh data/raw/civil_code_1948.pdf
-
-# infrastructure
-docker compose up -d qdrant redis
-docker compose ps          # both should be "running"
-docker compose down
-```
-
-All green? You are ready. ✅
-
-### 8. On the day: pairs and one repo per pair
-
-- Enas will put you in **pairs**. You and your partner finish the project together.
-- Each pair creates **one GitHub repository** (fork the code repo or push your clone to a new repo) and adds the partner as a collaborator.
-- Each person owns a part of the system. Work on a **branch**, open a **pull request**, and your partner **reviews** it. Merge only what passes the checks.
-
-### Stuck?
-
-Ask **Claude or ChatGPT first** and try to solve it yourself — that is a skill in its own right. Still stuck after that? Enas and Aya will go round the room and help.
+Full serving notes from the reference repo: [`SERVING.md`](SERVING.md). No GPU? Run `qdrant` and `redis` only and point `LLM_BASE_URL` at an API.
 
 ---
 
-## The five workshops
+## The workshop
 
-| # | Workshop | Focus | Duration | Slides | Deliverable |
-|---|----------|-------|----------|--------|-------------|
-| 1 | [**Arabic Corpus Engineering**](workshops/01-data-and-corpus/) | PDF parsing · normalization · validation | 70 min | [deck](https://claude.ai/artifact/R2Mcwur69puABdJoYSSdXQ) | `articles.json` — one validated record per article |
-| 2 | [**Hybrid Retrieval & RAG API**](workshops/02-rag-core-and-api/) | Dense + BM25 · RRF · reranking · citations | 70 min | [deck](https://claude.ai/artifact/BbPbJbKV2y9sobLcSyumry) | `/ask` returns an answer plus article citations |
-| 3 | [**RAG Evaluation**](workshops/03-evaluation/) | RAGAS · golden sets · MLflow experiments | 60 min | [deck](https://claude.ai/artifact/PYnKQ9vs7zX3EQQZEkNzZj) | RAGAS scores on a golden set + MLflow runs |
-| 4 | [**Serving & Performance Optimization**](workshops/04-serving-and-optimization/) | Docker Compose · load testing · caching | 60 min | [deck](https://claude.ai/artifact/P7LZaFuAG6uNhMnrqF1hWV) | `docker compose up` + measured p95 |
-| 5 | [**Observability, Guardrails & CI/CD**](workshops/05-observability-guardrails-mlops/) | Langfuse · injection defence · quality gates | 65 min | [deck](https://claude.ai/artifact/B6v8TmYNqgmMyWjSW34UAe) | Langfuse traces + guardrails + CI gate |
+*Docker Compose · load testing · caching*
 
-Minute-by-minute timing is in [AGENDA.md](AGENDA.md). Setup is in the [Setup](#setup--do-all-of-this-before-the-day) section above.
+**60 minutes · 14:25 – 15:25** · [Slides](https://claude.ai/artifact/P7LZaFuAG6uNhMnrqF1hWV)
 
----
+## Goal
 
-## Evaluation vs Observability vs Guardrails
+The system becomes a service someone else can run in three commands, and we know at how many users it breaks.
 
-These three are often confused, but each does a different job:
+## Core idea
 
-| | Evaluation | Observability | Guardrails |
-|---|---|---|---|
-| The question | Is it good enough to ship? | What is it doing right now, and why? | Should this one answer go out? |
-| When | Before release, on every PR | After release, on live traffic | Inline, during every request |
-| Works on | A fixed golden set | Real requests, sampled | The single request in flight |
-| Produces | Scores | Traces, dashboards, alerts | Allow / block / redact |
-| Stops a bad answer? | No — it stops a bad release | No — it tells you afterwards | Yes — that is its job |
-| Tools today | RAGAS · MLflow · CI gate | Langfuse · Prometheus · Grafana | PII scan · injection checks · rate limits |
-| Think of it as | The exam | The dashcam | The brakes |
+In RAG, latency is not one number — it is a chain: embed → retrieve → rerank → generate. **The bottleneck is not always the LLM**, and you only find it by measuring.
 
----
+## Code we walk through
 
-## Reference implementation
+| File | What it teaches |
+|------|-----------------|
+| `docker-compose.yaml` | Real service dependencies and healthchecks |
+| `docker/index_if_changed.py` | Why indexing must be idempotent |
+| `src/cache/` | Semantic cache — the cheapest optimization in RAG |
+| `Dockerfile` | Multi-stage, non-root |
 
-All code covered in the workshops is based on **Omar Farghaly's** repository:
+### Two teaching points in the compose file
 
-> https://github.com/OmarFarghaly/ArabicLegalDocumentProject
+```yaml
+depends_on:
+  indexer:
+    condition: service_completed_successfully   # not service_started
+```
 
-It is genuinely production-shaped, so we do not build from scratch: we take it apart, understand why each decision was made, and add what is missing.
+The difference between `service_started` and `service_completed_successfully` is the difference between a service answering from an empty index and one that waits for indexing to finish.
 
-**Main change:** the original repo serves the LLM with `vLLM` and requires a GPU (`gpus: all` in the compose file). That is not possible in a workshop room, so we use an **API-based LLM** and keep vLLM as an on-screen demo only.
+Also the Qdrant healthcheck: bash opens a TCP socket by hand (`exec 3<>/dev/tcp/...`) because the image has no curl. Worth a minute.
 
-### What we reuse from the reference repo
+### The change we make
 
-| Component | Location |
-|-----------|----------|
-| Column-aware bilingual PDF parser | `src/parsing/pdf_parser.py` |
-| Hybrid retrieval (dense + BM25 + RRF) | `src/retrieval/retrieval.py` |
-| Qdrant index building | `src/vectordb/build_index.py` |
-| RAG endpoint + citation enforcement | `src/api/versions/v1/rag.py` |
-| Reranker | `src/reranker/` |
-| Semantic cache (Redis) | `src/cache/` |
-| Ready QA benchmark | `evaluation/data/civil_code_rag_qa_benchmark.json` |
-| Retrieval eval @ k=10 ± reranker | `experiments/evaluation_retrivel.ipynb` |
+The original compose file contains:
 
-### What is missing and we build
+```yaml
+vllm:
+  runtime: nvidia
+  gpus: all
+```
 
-- RAGAS evaluation as code, not a notebook
-- MLflow tracking for chunking experiments
-- Langfuse tracing
-- Guardrails: PII detection and prompt injection inside retrieved documents
-- A real CI gate (lint currently runs with `continue-on-error: true`, so it never blocks)
+**Impossible in the room.** We remove this service and point `LLM_BASE_URL` at an external API.
 
----
+This is itself the best lesson of the workshop: **the LLM must sit behind an interface.** Code hard-wired to vLLM cannot be switched. The reference repo does this right — `src/llm/base.py` + `factory.py` + `vllm_client.py`.
 
-## Out of scope for the day
+## Optimization — in the right order
 
-Deliberately excluded so the day can finish:
+People jump straight to quantization: the most expensive option with the least certain return. The sensible order:
 
-- vLLM self-hosting (demo only)
-- Airflow / continuous training
-- Terraform / IaC
-- Canary rollouts
-- Knowledge distillation
+| # | Change | Cost | Return |
+|---|--------|------|--------|
+| 1 | **Semantic cache** | An hour | Large — legal questions repeat a lot |
+| 2 | **Lower top_k** | Five minutes | Large — less context, fewer tokens, faster and cheaper |
+| 3 | **Smaller reranker** | An hour | Moderate |
+| 4 | **AWQ 4-bit** | A day + a GPU | Moderate — with a risk to faithfulness |
 
-All are take-home extensions on the same repository.
+1 and 2 are hands-on. 4 is an on-screen demo with numbers prepared in advance.
 
----
+**The rule to land:** every optimization is measured with **RAGAS before/after**, not latency alone. A faster system that hallucinates more is not an improvement.
 
-## After the day
+## Timeline
 
-For research directions — fine-tuning, RAFT, agentic pipelines — see:
+| Time | Activity |
+|------|----------|
+| 10 min | `docker compose up` — dependency graph and healthchecks |
+| 10 min | Streaming `/ask` — why perceived latency matters more than total |
+| 15 min | **Hands-on:** Locust at 10 then 50 users → record p95 |
+| **checkpoint** | Everyone has a p95 number |
+| 10 min | Enable the semantic cache → same Locust run → compare |
+| 10 min | Cost model: dollars per 1,000 questions, before and after |
+| 5 min | Demo: AWQ 4-bit and its numbers |
 
-> https://github.com/ayanasser/LegalPolicy_LLM
+## Acceptance check
+
+- [ ] `docker compose up` runs the service on a colleague's laptop
+- [ ] README with three commands
+- [ ] Locust report in `reports/` with p95 recorded
+- [ ] The cache works — a repeated question is clearly faster
+- [ ] Cost per 1,000 questions calculated
+
+## Failure modes
+
+- **Locust burns the API quota.** Use a mock LLM or cached responses — the load test measures the serving layer, not the LLM.
+- **The cache returns an answer for a different question.** A real problem: the similarity threshold is sensitive. Questions about Article 147 and Article 148 are very close semantically. **The best discussion of this workshop.**
+- **Docker build takes 10 minutes.** It must be done in PREWORK.
+
+## Out of scope
+
+vLLM internals (KV cache, preemption, continuous batching), canary rollouts, distillation, Kubernetes.
+
