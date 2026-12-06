@@ -40,3 +40,9 @@ workshop that introduces it, on the lowest branch where it appears, then merge f
 - Containers: `Dockerfile` `.dockerignore` `docker-compose.gpu.yaml` `docker-compose.vllm.yaml` `docker/**` `SERVING.md`
 - Code: `src/cache/**`
 - Tests: `tests/unit/test_health.py` `tests/unit/test_index_if_changed.py`
+
+## Workshop 5 — Observability, Guardrails & CI/CD
+
+- Tooling: `make/w5.mk`
+- The traced app and Langfuse: `w5/**`
+- Workflows: `.github/workflows/w5-ci.yml` `.github/workflows/w5-cd.yml` `.github/workflows/w5-ct.yml` `.github/workflows/w5-langfuse.yml`

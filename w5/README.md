@@ -47,7 +47,7 @@ The workflows live at the repository root, because GitHub only reads `.github/wo
 
 ## Step by step
 
-**Prerequisites:** Docker with Compose, Python 3.11+, and [uv](https://docs.astral.sh/uv/).
+**Prerequisites:** Docker with Compose v2, make and [uv](https://docs.astral.sh/uv/). From the repository root, `make setup` creates both `.env` files and installs the app; `make langfuse-up`, `make w5-app` and `make smoke` run the steps below.
 
 ### Step 1 · Start Langfuse (about 2 minutes the first time)
 
@@ -66,13 +66,13 @@ Open http://localhost:3000 and sign in with `admin@mlopsmena.local` / `workshop-
 cd ../app
 cp .env.example .env && set -a && . ./.env && set +a
 uv venv && uv pip install -e ".[dev]"
-uv run uvicorn w5.api:app --port 8000
+uv run uvicorn w5.api:app --port 8010      # or, from the repo root: make w5-app
 ```
 
 In another terminal:
 
 ```bash
-curl -s -X POST localhost:8000/ask -H 'content-type: application/json' \
+curl -s -X POST localhost:8010/ask -H 'content-type: application/json' \
   -d '{"question":"What is the limitation period for a damages claim from an unlawful act?"}'
 ```
 

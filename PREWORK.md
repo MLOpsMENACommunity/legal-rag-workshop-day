@@ -83,3 +83,14 @@ make check      # + image built, Redis, a repeated question hits the semantic ca
 ```
 
 On a machine with an NVIDIA GPU usable from Docker, `make up HW=gpu` runs the embeddings and the reranker on it. With enough GPU memory, `make up HW=gpu LLM=local` also serves the LLM locally with vLLM (a large image: pull it at home).
+
+## 7. Workshop 5 — `workshop-5-observability`
+
+```bash
+git checkout workshop-5-observability
+make setup          # + the w5 app, both .env files, the Langfuse images (pull them at home)
+make up             # the stack + self-hosted Langfuse on http://localhost:3000
+make check          # + Langfuse healthy, traced requests arrive in Langfuse
+```
+
+Sign in to Langfuse with `admin@mlopsmena.local` / `workshop-password` (workshop values only).
