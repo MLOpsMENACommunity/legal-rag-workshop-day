@@ -22,6 +22,10 @@ from .runner import run_golden_set
 from .tracking import log_run
 
 
+class AllQuestionsFailed(RuntimeError):
+    """Every request to the API failed: there is nothing to score."""
+
+
 async def run(args: argparse.Namespace) -> dict[str, float]:
     items = load_golden_set(args.golden, limit=args.limit)
     # What the system under test was configured with (from .env): logged, not sent.
@@ -32,6 +36,15 @@ async def run(args: argparse.Namespace) -> dict[str, float]:
         records = await run_golden_set(items, client)
     finally:
         await client.aclose()
+
+    failed = [r for r in records if r.error is not None]
+    if records and len(failed) == len(records):
+        # Scoring and logging a run where nothing was answered would put a
+        # meaningless row in MLflow and report success. Stop here instead.
+        raise AllQuestionsFailed(
+            f"all {len(records)} questions failed: is the API running on {args.api}? "
+            f"make up, then see logs/api.log (first error: {str(failed[0].error)[:100]}; "
+            f"nothing was scored or logged)")
 
     metrics: dict[str, float] = {"error_rate": sum(r.error is not None for r in records) / len(records)}
     metrics |= score_retrieval(records, k=args.k)        # free, deterministic
@@ -75,7 +88,11 @@ def cli() -> int:
 
     args = p.parse_args()
     if args.cmd == "run":
-        asyncio.run(run(args))
+        try:
+            asyncio.run(run(args))
+        except AllQuestionsFailed as exc:
+            print(f"FAILED: {exc}", file=sys.stderr)
+            return 1
         return 0
     return gate_main(args.report, args.thresholds, args.baseline)
 

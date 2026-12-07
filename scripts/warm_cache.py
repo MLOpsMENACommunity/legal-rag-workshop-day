@@ -4,6 +4,10 @@
 
 Safe to rerun: files already in the Hugging Face cache are not downloaded again.
 Uses HF_TOKEN from .env or the environment when it is set (avoids rate limits).
+
+Downloads use plain HTTP, not hf_xet: xet runs parallel writers sized to the CPU
+core count, and on 8 GB laptops under WSL that exhausted memory and killed the VM.
+Set HF_HUB_DISABLE_XET=0 to use xet anyway.
 """
 
 from __future__ import annotations
@@ -12,8 +16,11 @@ import os
 import sys
 import time
 
-from dotenv import dotenv_values
-from huggingface_hub import scan_cache_dir, snapshot_download
+# Must be set before huggingface_hub is imported: it reads the variable at import.
+os.environ.setdefault("HF_HUB_DISABLE_XET", "1")
+
+from dotenv import dotenv_values  # noqa: E402
+from huggingface_hub import scan_cache_dir, snapshot_download  # noqa: E402
 
 MODEL_KEYS = ("ENGLISH_EMBEDDING", "ARABIC_EMBEDDING", "RERANKER_MODEL")
 
