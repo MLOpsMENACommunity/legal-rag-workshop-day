@@ -58,4 +58,4 @@ chk-articles:
 	@$(RUN) python scripts/checks/w1.py articles
 
 chk-tests:
-	@$(RUN) pytest -q -p no:cacheprovider 2>&1 | tail -n 1; exit $${PIPESTATUS[0]}
+	@$(RUN) pytest -q -p no:cacheprovider 2>&1 | grep -E ' in [0-9.]+s' | tail -n 1; exit $${PIPESTATUS[0]}

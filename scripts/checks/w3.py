@@ -16,7 +16,11 @@ def evalfree() -> int:
            "--run-name", "make-check", "--out", str(out)]
     result = subprocess.run(cmd, capture_output=True, text=True)
     if result.returncode != 0:
-        print(f"FIX: make eval-free failed: {(result.stderr.strip().splitlines() or ['?'])[-1][:120]}")
+        last = (result.stderr.strip().splitlines() or ["?"])[-1]
+        if "questions failed" in last:   # the evaluator could not reach the API at all
+            print("FIX: 100% of the 5 questions failed: make up, then see logs/api.log")
+        else:
+            print(f"FIX: make eval-free failed: {last[:120]}")
         return 1
     metrics = json.loads((out / "report.json").read_text())["metrics"]
     if metrics.get("error_rate", 1) > 0:

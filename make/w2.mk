@@ -33,7 +33,7 @@ HELP_up := start Qdrant and the API (in the background, log in logs/api.log)
 HELP_down := stop everything make up started
 HELP_index := restore the index snapshot, or build it from articles.json (FORCE=1 always rebuilds)
 HELP_api := run the API in the foreground on port $(API_PORT)
-HELP_ask := ask one question: make ask Q="ما هو سن الرشد؟"
+HELP_ask := ask one question: make ask Q='ما هو سن الرشد؟'
 HELP_models := download the embedding and reranker models (setup does it)
 HELP_images := pull the Docker images (setup does it)
 
