@@ -22,12 +22,6 @@ The code lives in branches, one per workshop. Each branch builds on the one befo
 | [`workshop-4-serving`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-4-serving) | W4 · Serving & Performance | + semantic cache (Redis), Dockerfile, full `docker compose` with vLLM |
 | [`workshop-5-observability`](https://github.com/MLOpsMENACommunity/legal-rag-workshop-day/tree/workshop-5-observability) | W5 · Observability, Guardrails & CI/CD | + Langfuse, guardrails, CI/CD/CT workflows |
 
-```bash
-git clone -b workshop-1-data https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
-cd legal-rag-workshop-day
-git checkout workshop-2-rag   # at each checkpoint, move to the next branch
-```
-
 ---
 
 ## Repositories you need
@@ -43,42 +37,92 @@ git checkout workshop-2-rag   # at each checkpoint, move to the next branch
 
 > ⚠️ Setup takes about two hours if you leave it for the day. Do it at home, on your own connection.
 
-### 0. What you need installed
+## Before you start: install the tools
 
-| Tool | Version | Check |
+You need four tools: **Git**, **make**, **uv** and **Docker**. Workshop 1 itself only needs the first three, but Docker is required from Workshop 2 on, so install it now.
+
+| Tool | Why | Check |
 |---|---|---|
-| Git | any recent | `git --version` |
-| make | any (macOS: `xcode-select --install`, Linux/WSL: `sudo apt install make`) | `make --version` |
-| uv | latest | `uv --version` |
-| Docker + Compose | Docker 24+, Compose v2 | `docker --version` · `docker compose version` |
+| Git | get the code | `git --version` |
+| make | every step is one `make` command | `make --version` |
+| uv | installs Python 3.13 and the dependencies (no system Python needed) | `uv --version` |
+| Docker + Compose v2 | runs Qdrant (vector database) from Workshop 2 | `docker --version` (24+) · `docker compose version` |
+
+Free disk space: keep **at least 15 GB** free. The models are about 3 GB and the Docker images add more.
+Memory: **8 GB RAM** is the minimum; 16 GB is comfortable.
+
+### Windows: install WSL 2 first
+
+The project runs in Linux. On Windows you use **WSL 2** (Windows Subsystem for Linux). Everything below, including `git clone` and `make`, happens **inside the Ubuntu terminal**, not in PowerShell.
+
+1. **Check your Windows version.** You need Windows 10 or Windows 11. Press `Win + R`, type `winver`, press Enter.
+2. **Turn on virtualization** if it is off. Task Manager → Performance → CPU should say "Virtualization: Enabled". If not, enable Intel VT-x / AMD SVM in the BIOS/UEFI.
+3. **Install WSL.** Open **PowerShell as Administrator** and run:
+   ```powershell
+   wsl --install
+   ```
+   If it only prints help text, run `wsl --install -d Ubuntu` instead.
+4. **Restart Windows.** Ubuntu opens by itself after the restart. If not, open **Ubuntu** from the Start menu.
+5. **Create your Linux username and password.** They are separate from your Windows login. The password does not show while you type, which is normal.
+6. **Check that it is WSL 2.** In PowerShell:
+   ```powershell
+   wsl -l -v
+   ```
+   The `VERSION` column must say `2`. If it says `1`: `wsl --set-version Ubuntu 2`.
+7. **Give WSL enough memory.** By default WSL2 takes about half of your RAM, which is too little for this project on an 8–16 GB laptop. Create the file `C:\Users\<your-username>\.wslconfig` in Windows:
+   ```ini
+   [wsl2]
+   memory=10GB
+   swap=8GB
+   ```
+   Use `memory=5GB` if your PC has 8 GB of RAM. Then run `wsl --shutdown` in PowerShell and reopen Ubuntu. Check with `free -h`.
+
+### Install Docker
+
+**Windows (with WSL 2):**
+1. Install **Docker Desktop for Windows** from https://www.docker.com/products/docker-desktop/ and choose the **WSL 2 backend** during setup. Restart if asked.
+2. Open Docker Desktop → **Settings → Resources → WSL Integration** → turn on **Ubuntu** → **Apply & Restart**.
+3. Keep Docker Desktop **running** whenever you use the project.
+4. In the Ubuntu terminal, check:
+   ```bash
+   docker --version
+   docker compose version
+   ```
+
+**macOS:** install Docker Desktop and run `xcode-select --install` for git and make.
+
+**Linux:** install Docker Engine and the Compose plugin from https://docs.docker.com/engine/install/ and add yourself to the `docker` group (`sudo usermod -aG docker $USER`, then log out and in).
+
+### Install make, git, curl and uv (in the Ubuntu / Linux terminal)
 
 ```bash
-# install uv (macOS / Linux / WSL)
+sudo apt update && sudo apt install -y make git curl
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
-You do **not** need to install Python: `make setup` uses uv to install **Python 3.13** for the project. On Windows use **WSL 2**. You also need a **GitHub account**.
+Then close and reopen the terminal (or run `source $HOME/.local/bin/env`) and check `uv --version`.
 
-### 1. Clone the repository
+> `uv` is **not** installed with `apt`. Run the `curl` line on its own, as shown above.
+
+
+### GPU or CPU
+
+- `HW=auto` (the default) uses the GPU only when `nvidia-smi` works **and** Docker can use the GPU; otherwise CPU. macOS is always CPU. Force it with `make setup HW=cpu` or `make up HW=gpu`.
+- `LLM=api` (the default) generates with the API in `.env`. `LLM=local` (Workshop 4 on, NVIDIA GPU only) serves the model with vLLM: `make up HW=gpu LLM=local`.
+  
+## Run this branch
+
+You need **Git**, **make** and **[uv](https://docs.astral.sh/uv/)**. uv installs Python 3.13 for you, so you do not need a system Python. Linux and macOS work as they are; on Windows use **WSL 2**.
 
 ```bash
-git clone https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
+curl -LsSf https://astral.sh/uv/install.sh | sh     # once per machine
+git clone -b workshop-1-data https://github.com/MLOpsMENACommunity/legal-rag-workshop-day.git
 cd legal-rag-workshop-day
 git checkout workshop-1-data
+make setup      # Python 3.13, dependencies, .env (safe to run again)
+make check      # every line green = ready
 ```
-
-The code is in the workshop branches, taken from the reference implementation, [OmarFarghaly/ArabicLegalDocumentProject](https://github.com/OmarFarghaly/ArabicLegalDocumentProject). You do not need to clone it separately.
-
-### 2. Every branch: `make setup`, then `make check`
-
-```bash
-make setup      # Python 3.13, dependencies, .env, models, Docker images (safe to run again)
-make check      # one green/red line per check; every line must be green
-```
-
-From `workshop-2-rag` on, also run `make up` (start the stack) and `make index` (build the Qdrant index) before `make check`. [`PREWORK.md`](PREWORK.md) on each branch lists exactly what that branch checks.
-
-### 3. Download the Arabic legal PDF (Workshop 1)
+### Download the Arabic legal PDF (Workshop 1)
 
 1. Open the **MLOps Practitioner — Mini Projects and Final Project Handbook**:
    👉 https://drive.google.com/file/d/1NTXz0iNCPitlRezNLLqeDms8SVUZ8MGW/view
@@ -87,32 +131,76 @@ From `workshop-2-rag` on, also run `make up` (start the stack) and `make index` 
 
 `make check` verifies its md5. The parsed corpus (`data/processed/articles.json`) is committed, so Workshops 2–5 work without the PDF.
 
-### 4. Your LLM settings in `.env`
+During the workshop:
 
-`make setup` creates `.env` from `.env.example`. Fill in any OpenAI-compatible API:
+| Command | What it does |
+|---|---|
+| `make count` | count the articles in the PDF |
+| `make extract` | PDF → `data/processed/articles.json` |
+| `make validate` | schema check + null/empty field report |
+| `make test` | unit tests |
+| `make help` | everything this branch can do |
+
+**`make check` is red?** Each red line ends with `FIX:` and the command that fixes it. Fix from the top, then run `make check` again. `make doctor` prints your OS, Python, uv, Docker, disk and which `.env` keys are set (never their values): paste it in the workshop group if you are still stuck.
+
+You do not need to clone the reference repo: its code is already in this branch.
+
+## Later branches: Workshops 2–5
+
+### 1. Put your LLM settings in `.env`
+
+`make setup` creates a file called **`.env`** from `.env.example`. Edit **`.env`**, not `.env.example`.
 
 ```dotenv
-LLM_BASE_URL=...
-LLM_API_KEY=...
-LLM_MODEL=...
+LLM_PROVIDER=openai_compatible
+LLM_BASE_URL=
+LLM_API_KEY=<your key>
+LLM_MODEL=<model name from your provider>
 ```
 
-A shared workshop key will be provided if you do not have one, but your own key is better (rate limits). **Never commit `.env`.**
+### 2. Start the stack and test it
 
-### 5. GPU or CPU
+```bash
+git checkout workshop-2-rag      # or any later branch
+make setup                       # safe to run again
+make up                          # Qdrant (Docker) + the API on http://localhost:4000
+make index                       # build the vector index from articles.json
+make check                       # all lines should be green
+make ask Q="ما هو سن الرشد؟"
+```
+### 3. The API
 
-- `HW=auto` (the default) uses the GPU only when `nvidia-smi` works **and** Docker can use the GPU; otherwise CPU. macOS is always CPU. Force it with `make setup HW=cpu` or `make up HW=gpu`.
-- `LLM=api` (the default) generates with the API in `.env`. `LLM=local` (Workshop 4 on, NVIDIA GPU only) serves the model with vLLM: `make up HW=gpu LLM=local`.
+The API has **no home page**: opening http://localhost:4000 shows nothing useful. Use:
 
-### 6. The API
+- http://localhost:4000/docs : interactive page, open `POST /ask` → **Try it out**
+- http://localhost:4000/health : should show `qdrant: healthy` and `vllm: healthy` (the "vllm" label also covers a hosted API)
+- `make ask Q="ما هو سن الرشد؟"` asks it from the terminal.
+### 4. Switching branches
 
-`POST /ask` with `{"question": "..."}` (also on the original path `POST /api/v1/rag/answer`), on http://localhost:4000. `make ask Q="ما هو سن الرشد؟"` asks it from the terminal.
+```bash
+make down                        # stop the API and Qdrant of the current branch
+git status                       # should be clean
+git checkout workshop-3-evaluation
+make setup && make up && make index && make check
+```
 
-### 7. When `make check` is red
+`.env` is ignored by git, so your settings stay in place on every branch. Run `make down` when you finish, so the next branch does not clash with old containers.
 
-Each red line ends with `FIX:` and the command that fixes it. Fix from the top, then run `make check` again. `make doctor` prints your OS, hardware and mode, Python, uv, Docker, free disk and which `.env` keys are set (never their values). Still red? Post the red line and the `make doctor` output in the workshop group **before** the day.
+What each later branch adds:
 
-### 8. On the day: pairs and one repo per pair
+| Branch | Try |
+|---|---|
+| `workshop-3-evaluation` | `make eval-free`, `make eval`, `make gate`, `make mlflow` |
+| `workshop-4-serving` | `make cache-demo`, `make load N=40 C=8` |
+| `workshop-5-observability` | `make langfuse-up`, `make w5-app`, `make smoke`, `make w5-test` |
+
+`make eval` uses an LLM as judge, so it spends tokens. Start with `make eval-free LIMIT=5`.
+
+---
+
+The code is in the workshop branches, taken from the reference implementation, [OmarFarghaly/ArabicLegalDocumentProject](https://github.com/OmarFarghaly/ArabicLegalDocumentProject). You do not need to clone it separately.
+
+### On the day: pairs and one repo per pair
 
 - Enas will put you in **pairs**. You and your partner finish the project together.
 - Each pair creates **one GitHub repository** (fork the code repo or push your clone to a new repo) and adds the partner as a collaborator.
